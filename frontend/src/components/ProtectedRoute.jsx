@@ -28,20 +28,21 @@ const ProtectedRoute = ({ allowedRoles }) => {
   }
 
   const path = location.pathname;
-  if (user.role === 'INTERN' && (path.startsWith('/hr') || path.startsWith('/mentor') || path.startsWith('/admin'))) {
+  const userRole = String(user.role || '').toUpperCase();
+  if (userRole === 'INTERN' && (path.startsWith('/hr') || path.startsWith('/mentor') || path.startsWith('/admin'))) {
     return <Navigate to="/intern/dashboard" replace />;
   }
-  if (user.role === 'MENTOR' && (path.startsWith('/hr') || path.startsWith('/intern') || path.startsWith('/admin'))) {
+  if (userRole === 'MENTOR' && (path.startsWith('/hr') || path.startsWith('/intern') || path.startsWith('/admin'))) {
     return <Navigate to="/mentor/dashboard" replace />;
   }
-  if (user.role === 'HR' && (path.startsWith('/mentor') || path.startsWith('/intern') || path.startsWith('/admin'))) {
+  if (userRole === 'HR' && (path.startsWith('/mentor') || path.startsWith('/intern') || path.startsWith('/admin'))) {
     return <Navigate to="/hr/dashboard" replace />;
   }
 
-  if (allowedRoles && !allowedRoles.includes(user.role) && user.role !== 'ADMIN') {
-    if (user.role === 'HR') return <Navigate to="/hr/dashboard" replace />;
-    if (user.role === 'MENTOR') return <Navigate to="/mentor/dashboard" replace />;
-    if (user.role === 'INTERN') return <Navigate to="/intern/dashboard" replace />;
+  if (allowedRoles && !allowedRoles.includes(userRole) && userRole !== 'ADMIN') {
+    if (userRole === 'HR') return <Navigate to="/hr/dashboard" replace />;
+    if (userRole === 'MENTOR') return <Navigate to="/mentor/dashboard" replace />;
+    if (userRole === 'INTERN') return <Navigate to="/intern/dashboard" replace />;
     return <Navigate to="/login" replace />;
   }
 

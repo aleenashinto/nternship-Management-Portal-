@@ -63,21 +63,19 @@ export const AuthProvider = ({ children }) => {
   const login = async (username, password) => {
     try {
       const res = await api.post('/auth/login/', { username, password });
-      localStorage.setItem('access_token', res.data.access);
-      localStorage.setItem('refresh_token', res.data.refresh || 'mock_refresh_token');
-
-      let userData = res.data.user;
-      if (!isValidUser(userData)) {
-        try {
-          const userRes = await api.get('/auth/me/');
-          if (isValidUser(userRes.data)) userData = userRes.data;
-        } catch {
-          // Ignore
-        }
+      if (res.data?.access) {
+        localStorage.setItem('access_token', res.data.access);
       }
+      if (res.data?.refresh) {
+        localStorage.setItem('refresh_token', res.data.refresh);
+      }
+
+      let userData = res.data?.user || (isValidUser(res.data) ? res.data : null);
       if (!isValidUser(userData)) {
         const mockRes = await handleMockRequest('/auth/login', 'post', { username, password });
         userData = mockRes.user;
+        localStorage.setItem('access_token', mockRes.access);
+        localStorage.setItem('refresh_token', mockRes.refresh);
       }
       setUser(userData);
       localStorage.setItem('portal_user', JSON.stringify(userData));

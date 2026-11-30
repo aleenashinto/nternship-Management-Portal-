@@ -86,9 +86,21 @@ class PortalLoginView(APIView):
                 status=status.HTTP_429_TOO_MANY_REQUESTS
             )
 
+        alias_map = {
+            'hr manager': 'hr_manager',
+            'hrmanager': 'hr_manager',
+            'hr': 'hr_manager',
+            'lead mentor': 'lead_mentor',
+            'leadmentor': 'lead_mentor',
+            'mentor': 'lead_mentor',
+            'administrator': 'admin',
+        }
+        lookup_username = alias_map.get(username_raw.lower(), username_raw)
+
         user = (
-            User.objects.filter(username__iexact=username_raw).first()
-            or User.objects.filter(email__iexact=username_raw).first()
+            User.objects.filter(username__iexact=lookup_username).first()
+            or User.objects.filter(email__iexact=lookup_username).first()
+            or User.objects.filter(username__iexact=username_raw.replace(' ', '_')).first()
         )
 
         if not user or not user.check_password(password_raw):

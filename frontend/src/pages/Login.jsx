@@ -23,10 +23,11 @@ const Login = () => {
         navigate('/change-password');
         return;
       }
-      if (userData.role === 'ADMIN') navigate('/admin/dashboard');
-      else if (userData.role === 'HR') navigate('/hr/dashboard');
-      else if (userData.role === 'MENTOR') navigate('/mentor/dashboard');
-      else if (userData.role === 'INTERN') navigate('/intern/dashboard');
+      const roleUpper = String(userData.role || 'HR').toUpperCase();
+      if (roleUpper === 'ADMIN') navigate('/admin/dashboard');
+      else if (roleUpper === 'HR') navigate('/hr/dashboard');
+      else if (roleUpper === 'MENTOR') navigate('/mentor/dashboard');
+      else if (roleUpper === 'INTERN') navigate('/intern/dashboard');
       else navigate('/hr/dashboard');
     } catch (err) {
       setError(err.response?.data?.detail || 'Invalid username or password. Please try again.');

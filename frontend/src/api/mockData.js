@@ -448,7 +448,65 @@ export const handleMockRequest = async (url, method = 'get', data = null) => {
       };
     }
 
-    // Check dynamically registered/imported interns first
+    // 0. Check predefined core staff & demo users FIRST so HR/Admin/Mentor accounts are never shadowed
+    const beatAlias = {
+      'admin@beat.local': 'admin',
+      'admin@portal.example.com': 'admin',
+      'hr@beat.local': 'hr_manager',
+      'hr@portal.example.com': 'hr_manager',
+      'hr': 'hr_manager',
+      'hr manager': 'hr_manager',
+      'hrmanager': 'hr_manager',
+      'sarah connor': 'hr_manager',
+      'sarah.connor': 'hr_manager',
+      'mentor@beat.local': 'lead_mentor',
+      'mentor@portal.example.com': 'lead_mentor',
+      'mentor1@beat.local': 'lead_mentor',
+      'mentor2@beat.local': 'lead_mentor',
+      'mentor': 'lead_mentor',
+      'david miller': 'lead_mentor',
+      'david.miller': 'lead_mentor',
+      'intern1@beat.local': 'intern_emma',
+      'intern2@beat.local': 'intern_john',
+      'intern3@beat.local': 'intern_alex',
+    };
+    const predefinedUser = INITIAL_USERS[beatAlias[trimmedUser] || trimmedUser];
+    if (predefinedUser && ['ADMIN', 'HR', 'MENTOR'].includes(predefinedUser.role)) {
+      delete attemptsMap[trimmedUser];
+      setStore('login_attempts', attemptsMap);
+      localStorage.setItem('portal_user', JSON.stringify(predefinedUser));
+      return {
+        access: `mock_jwt_access_${predefinedUser.username}`,
+        refresh: `mock_jwt_refresh_${predefinedUser.username}`,
+        user: predefinedUser,
+        must_change_password: false,
+      };
+    }
+
+    // Check Admin Staff store (for any HR or Mentor created via Admin panel)
+    const storedAdminStaff = getStore('admin_staff', [INITIAL_USERS.hr_manager, INITIAL_USERS.lead_mentor]);
+    const matchedStaff = storedAdminStaff.find(
+      (s) =>
+        s &&
+        ['ADMIN', 'HR', 'MENTOR'].includes(s.role) &&
+        ((s.username || '').toLowerCase() === trimmedUser ||
+          (s.email || '').toLowerCase() === trimmedUser ||
+          (s.full_name || '').toLowerCase() === trimmedUser)
+    );
+    if (matchedStaff) {
+      delete attemptsMap[trimmedUser];
+      setStore('login_attempts', attemptsMap);
+      const { password_hash, ...safeStaff } = matchedStaff;
+      localStorage.setItem('portal_user', JSON.stringify(safeStaff));
+      return {
+        access: `mock_jwt_access_${safeStaff.username || trimmedUser}`,
+        refresh: `mock_jwt_refresh_${safeStaff.username || trimmedUser}`,
+        user: safeStaff,
+        must_change_password: false,
+      };
+    }
+
+    // Check dynamically registered/imported interns
     const storedInterns = getStore('interns', Object.values(INITIAL_USERS).filter(u => u.role === 'INTERN'));
     const matchedIntern = storedInterns.find(
       (i) =>
@@ -514,16 +572,6 @@ export const handleMockRequest = async (url, method = 'get', data = null) => {
       };
     }
 
-    // Check predefined users (also accept @beat.local seeded usernames)
-    const beatAlias = {
-      'admin@beat.local': 'admin',
-      'hr@beat.local': 'hr_manager',
-      'mentor1@beat.local': 'lead_mentor',
-      'mentor2@beat.local': 'lead_mentor',
-      'intern1@beat.local': 'intern_emma',
-      'intern2@beat.local': 'intern_john',
-      'intern3@beat.local': 'intern_alex',
-    };
     const u = INITIAL_USERS[beatAlias[trimmedUser] || trimmedUser];
     if (u) {
       localStorage.setItem('portal_user', JSON.stringify(u));
@@ -535,11 +583,29 @@ export const handleMockRequest = async (url, method = 'get', data = null) => {
       };
     }
 
-    // Dynamic role deduction for demo logins
+    // Dynamic role deduction for demo logins (supports "hr_manager", "hr manager", "hr-admin", etc.)
     let role = 'INTERN';
-    if (trimmedUser === 'hr' || trimmedUser.startsWith('hr_')) role = 'HR';
-    else if (trimmedUser.includes('mentor') || trimmedUser.includes('lead')) role = 'MENTOR';
-    else if (trimmedUser === 'admin' || trimmedUser.startsWith('admin_')) role = 'ADMIN';
+    if (
+      trimmedUser === 'hr' ||
+      trimmedUser.startsWith('hr_') ||
+      trimmedUser.startsWith('hr ') ||
+      trimmedUser.startsWith('hr-') ||
+      trimmedUser.includes('hr manager') ||
+      trimmedUser.includes('hrmanager') ||
+      trimmedUser.startsWith('hr@')
+    ) {
+      role = 'HR';
+    } else if (trimmedUser.includes('mentor') || trimmedUser.includes('lead')) {
+      role = 'MENTOR';
+    } else if (
+      trimmedUser === 'admin' ||
+      trimmedUser.startsWith('admin_') ||
+      trimmedUser.startsWith('admin ') ||
+      trimmedUser.startsWith('admin@') ||
+      trimmedUser.includes('administrator')
+    ) {
+      role = 'ADMIN';
+    }
 
     const fallbackUser = {
       id: Date.now(),
