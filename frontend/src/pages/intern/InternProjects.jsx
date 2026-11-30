@@ -139,9 +139,17 @@ const InternProjects = () => {
                 {/* Header row */}
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                   <div>
-                    <div className="flex items-center space-x-2">
-                      <h2 className="text-lg font-bold text-gray-900">{a.project_title}</h2>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="text-lg font-bold text-slate-900">{a.project_title}</h2>
                       {getStatusBadge(a.status)}
+                      <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-50 text-blue-800 border border-blue-200">
+                        Duration: {proj.project_duration || '1 Month'}
+                      </span>
+                      {proj.department && (
+                        <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-800 border border-slate-300">
+                          {proj.department}
+                        </span>
+                      )}
                     </div>
                     <div className="text-xs text-gray-500 mt-1">
                       Mentor: <span className="font-semibold text-gray-700">{a.mentor_name}</span> •

@@ -10,6 +10,9 @@ import Sidebar from './components/Sidebar';
 import Login from './pages/Login';
 import ChangePassword from './pages/ChangePassword';
 
+// Shared / Common Pages
+import StaffAttendance from './pages/common/StaffAttendance';
+
 // HR Pages
 import HRDashboard from './pages/hr/HRDashboard';
 import MentorsList from './pages/hr/MentorsList';
@@ -18,6 +21,8 @@ import CertificatesList from './pages/hr/CertificatesList';
 import HRImportInterns from './pages/hr/HRImportInterns';
 import HRImportHistory from './pages/hr/HRImportHistory';
 import HRDepartmentsAndPrograms from './pages/hr/HRDepartmentsAndPrograms';
+import HRInternshipStructure from './pages/hr/HRInternshipStructure';
+import HRInternshipPeriods from './pages/hr/HRInternshipPeriods';
 
 // Mentor Pages
 import MentorDashboard from './pages/mentor/MentorDashboard';
@@ -88,9 +93,15 @@ function App() {
             {/* Authenticated Dashboard Routes */}
             <Route element={<ProtectedRoute />}>
               <Route element={<DashboardLayout />}>
+                {/* Universal Staff Attendance Route */}
+                <Route path="/attendance" element={<StaffAttendance />} />
+
                 {/* Admin Module */}
                 <Route path="/admin" element={<AdminDashboard />} />
                 <Route path="/admin/dashboard" element={<AdminDashboard />} />
+                <Route path="/admin/attendance" element={<StaffAttendance />} />
+                <Route path="/admin/structures" element={<HRInternshipStructure />} />
+                <Route path="/admin/periods" element={<HRInternshipPeriods />} />
                 <Route path="/admin/staff" element={<AdminStaff />} />
                 <Route path="/admin/users" element={<AdminStaff />} />
                 <Route path="/admin/grants" element={<AdminGrants />} />
@@ -101,35 +112,43 @@ function App() {
                 <Route path="/admin/typography" element={<AdminTheme initialSection="typography" />} />
                 <Route path="/admin/appearance" element={<AdminTheme initialSection="appearance" />} />
 
-              {/* HR Module */}
-              <Route path="/hr" element={<HRDashboard />} />
-              <Route path="/hr/dashboard" element={<HRDashboard />} />
-              <Route path="/hr/mentors" element={<MentorsList />} />
-              <Route path="/hr/interns" element={<InternsList />} />
-              <Route path="/hr/interns/add" element={<InternsList standaloneAddMode={true} />} />
-              <Route path="/hr/interns/import" element={<HRImportInterns />} />
-              <Route path="/hr/departments" element={<HRDepartmentsAndPrograms initialView="departments" />} />
-              <Route path="/hr/programs" element={<HRDepartmentsAndPrograms initialView="programs" />} />
-              <Route path="/hr/import-history" element={<HRImportHistory />} />
-              <Route path="/hr/certificates" element={<CertificatesList />} />
+                {/* HR Module */}
+                <Route path="/hr" element={<HRDashboard />} />
+                <Route path="/hr/dashboard" element={<HRDashboard />} />
+                <Route path="/hr/attendance" element={<StaffAttendance />} />
+                <Route path="/hr/structures" element={<HRInternshipStructure />} />
+                <Route path="/hr/periods" element={<HRInternshipPeriods />} />
+                <Route path="/hr/projects" element={<MentorProjects />} />
+                <Route path="/hr/mentors" element={<MentorsList />} />
+                <Route path="/hr/interns" element={<InternsList />} />
+                <Route path="/hr/interns/add" element={<InternsList standaloneAddMode={true} />} />
+                <Route path="/hr/interns/import" element={<HRImportInterns />} />
+                <Route path="/hr/departments" element={<HRDepartmentsAndPrograms initialView="departments" />} />
+                <Route path="/hr/programs" element={<HRDepartmentsAndPrograms initialView="programs" />} />
+                <Route path="/hr/import-history" element={<HRImportHistory />} />
+                <Route path="/hr/certificates" element={<CertificatesList />} />
 
-              {/* Mentor Module */}
-              <Route path="/mentor" element={<MentorDashboard />} />
-              <Route path="/mentor/dashboard" element={<MentorDashboard />} />
-              <Route path="/mentor/projects" element={<MentorProjects />} />
-              <Route path="/mentor/interns" element={<MentorInterns />} />
-              <Route path="/mentor/assignments" element={<MentorAssignments />} />
-              <Route path="/mentor/extensions" element={<MentorExtensions />} />
-              <Route path="/mentor/presentations" element={<MentorPresentations />} />
+                {/* Mentor Module */}
+                <Route path="/mentor" element={<MentorDashboard />} />
+                <Route path="/mentor/dashboard" element={<MentorDashboard />} />
+                <Route path="/mentor/attendance" element={<StaffAttendance />} />
+                <Route path="/mentor/projects" element={<MentorProjects />} />
+                <Route path="/mentor/interns" element={<MentorInterns />} />
+                <Route path="/mentor/periods" element={<HRInternshipPeriods />} />
+                <Route path="/mentor/assignments" element={<MentorAssignments />} />
+                <Route path="/mentor/extensions" element={<MentorExtensions />} />
+                <Route path="/mentor/presentations" element={<MentorPresentations />} />
 
-              {/* Intern Module */}
-              <Route path="/intern" element={<InternDashboard />} />
-              <Route path="/intern/dashboard" element={<InternDashboard />} />
-              <Route path="/intern/projects" element={<InternProjects />} />
-              <Route path="/intern/assignments" element={<InternProjects />} />
-              <Route path="/intern/presentations" element={<InternPresentations />} />
-              <Route path="/intern/certificate" element={<InternCertificate />} />
-            </Route>
+                {/* Intern Module */}
+                <Route path="/intern" element={<InternDashboard />} />
+                <Route path="/intern/dashboard" element={<InternDashboard />} />
+                <Route path="/intern/attendance" element={<StaffAttendance />} />
+                <Route path="/intern/periods" element={<HRInternshipPeriods />} />
+                <Route path="/intern/projects" element={<InternProjects />} />
+                <Route path="/intern/assignments" element={<InternProjects />} />
+                <Route path="/intern/presentations" element={<InternPresentations />} />
+                <Route path="/intern/certificate" element={<InternCertificate />} />
+              </Route>
           </Route>
 
             <Route path="*" element={<Navigate to="/" replace />} />

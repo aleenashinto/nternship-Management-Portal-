@@ -83,6 +83,9 @@ export const AuthProvider = ({ children }) => {
       localStorage.setItem('portal_user', JSON.stringify(userData));
       return userData;
     } catch (err) {
+      if (err?.response?.status === 401 || err?.response?.status === 403 || err?.response?.status === 429) {
+        throw err;
+      }
       console.warn('Backend login request error, falling back to instant client session:', err);
       const mockRes = await handleMockRequest('/auth/login', 'post', { username, password });
       localStorage.setItem('access_token', mockRes.access);
@@ -90,6 +93,13 @@ export const AuthProvider = ({ children }) => {
       setUser(mockRes.user);
       localStorage.setItem('portal_user', JSON.stringify(mockRes.user));
       return mockRes.user;
+    }
+  };
+
+  const updateUserSession = (nextUser) => {
+    if (isValidUser(nextUser)) {
+      setUser(nextUser);
+      localStorage.setItem('portal_user', JSON.stringify(nextUser));
     }
   };
 
@@ -102,7 +112,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, login, logout, loading, refreshUser: fetchCurrentUser }}>
+    <AuthContext.Provider value={{ user, login, logout, loading, refreshUser: fetchCurrentUser, updateUserSession }}>
       {children}
     </AuthContext.Provider>
   );

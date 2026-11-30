@@ -171,7 +171,10 @@ class User(AbstractUser):
             self.department = self.department_ref.name
         if self.program and not self.program_name:
             self.program_name = self.program.title
-        if self.duration and not self.internship_duration:
+        if self.role == UserRole.INTERN and (self.department or '').strip().lower() == 'data analytics' and (self.source or '').strip().upper() == 'BEAT':
+            self.duration = '4 Months'
+            self.internship_duration = '4 Months'
+        elif self.duration and not self.internship_duration:
             self.internship_duration = self.duration
         elif self.internship_duration and not self.duration:
             self.duration = self.internship_duration
@@ -211,9 +214,11 @@ class Project(models.Model):
         User,
         on_delete=models.CASCADE,
         related_name='created_projects',
-        limit_choices_to={'role': UserRole.MENTOR}
     )
     title = models.CharField(max_length=255)
+    department = models.CharField(max_length=120, default='Data Analytics')
+    project_duration = models.CharField(max_length=60, default='1 Month')
+    duration_months = models.PositiveIntegerField(default=1)
     tools_used = models.JSONField(
         default=list,
         help_text="List of tools, e.g. Excel, SQL, Power BI, Tableau, Python, Other"
@@ -552,4 +557,194 @@ class ImportHistory(models.Model):
 
     def __str__(self):
         return f"{self.file_name} ({self.successful_records}/{self.total_records}) at {self.imported_at}"
+
+
+class StaffAttendance(models.Model):
+    class AttendanceStatus(models.TextChoices):
+        PRESENT = 'Present', 'Present'
+        LATE = 'Late', 'Late'
+        HALF_DAY = 'Half Day', 'Half Day'
+        ABSENT = 'Absent', 'Absent'
+
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name='attendance_records'
+    )
+    employee_name = models.CharField(max_length=150, blank=True, default='')
+    employee_code = models.CharField(max_length=50, blank=True, default='')
+    role = models.CharField(max_length=20, choices=UserRole.choices, default=UserRole.INTERN)
+    date = models.DateField(default=timezone.now)
+    punch_in_time = models.DateTimeField()
+    punch_out_time = models.DateTimeField(null=True, blank=True)
+    total_working_hours = models.DecimalField(max_digits=6, decimal_places=2, default=0.00)
+    working_hours_display = models.CharField(max_length=60, blank=True, default='In Progress')
+    status = models.CharField(
+        max_length=25,
+        choices=AttendanceStatus.choices,
+        default=AttendanceStatus.PRESENT
+    )
+    notes = models.TextField(blank=True, default='')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'staff_attendance'
+        ordering = ['-date', '-punch_in_time']
+        indexes = [
+            models.Index(fields=['user', 'date']),
+            models.Index(fields=['date', 'role']),
+        ]
+
+    def calculate_working_hours(self):
+        if self.punch_in_time and self.punch_out_time:
+            diff_seconds = max(0.0, (self.punch_out_time - self.punch_in_time).total_seconds())
+            hours_decimal = round(diff_seconds / 3600.0, 2)
+            self.total_working_hours = hours_decimal
+            hrs = int(diff_seconds // 3600)
+            mins = int((diff_seconds % 3600) // 60)
+            secs = int(diff_seconds % 60)
+            if hrs > 0:
+                self.working_hours_display = f"{hrs}h {mins}m"
+            elif mins > 0:
+                self.working_hours_display = f"{mins}m {secs}s"
+            else:
+                self.working_hours_display = f"{secs}s"
+        else:
+            self.working_hours_display = 'Active Session'
+
+    def save(self, *args, **kwargs):
+        if not self.employee_name and self.user_id:
+            self.employee_name = f"{self.user.first_name} {self.user.last_name}".strip() or self.user.username
+        if not self.employee_code and self.user_id:
+            if self.user.intern_code:
+                self.employee_code = self.user.intern_code
+            else:
+                prefix = 'HR' if self.user.role == UserRole.HR else ('MNT' if self.user.role == UserRole.MENTOR else ('ADM' if self.user.role == UserRole.ADMIN else 'INT'))
+                self.employee_code = f"{prefix}-{self.user.id:04d}"
+        if not self.role and self.user_id:
+            self.role = self.user.role
+        self.calculate_working_hours()
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.employee_name} ({self.role}) - {self.date} [{self.status}]"
+
+
+class InternshipStructure(models.Model):
+    DEPARTMENT_CHOICES = [
+        ('HR Analytics', 'HR Analytics'),
+        ('Data Analytics', 'Data Analytics'),
+        ('Data Science', 'Data Science'),
+        ('Financial Analytics', 'Financial Analytics'),
+        ('Healthcare Analytics', 'Healthcare Analytics'),
+        ('Other', 'Other'),
+    ]
+
+    department = models.CharField(max_length=120, choices=DEPARTMENT_CHOICES, default='Data Analytics')
+    source = models.CharField(max_length=100, blank=True, default='ALL')
+    total_duration_months = models.PositiveIntegerField(default=1)
+    total_duration = models.CharField(max_length=60, default='1 Month')
+    number_of_projects = models.PositiveIntegerField(default=1)
+    description = models.TextField(blank=True, default='')
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'internship_structure'
+        ordering = ['department', 'source']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['department', 'source'],
+                name='unique_department_source_structure'
+            )
+        ]
+
+    def save(self, *args, **kwargs):
+        if self.total_duration_months:
+            unit = 'Month' if self.total_duration_months == 1 else 'Months'
+            self.total_duration = f"{self.total_duration_months} {unit}"
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.department} ({self.source}) - {self.total_duration} / {self.number_of_projects} Projects"
+
+
+class InternshipPeriod(models.Model):
+    class PeriodStatus(models.TextChoices):
+        NOT_STARTED = 'Not Started', 'Not Started'
+        ONGOING = 'Ongoing', 'Ongoing'
+        UNDER_REVIEW = 'Under Review', 'Under Review'
+        COMPLETED = 'Completed', 'Completed'
+        ON_HOLD = 'On Hold', 'On Hold'
+
+    intern = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name='internship_periods',
+        limit_choices_to={'role': UserRole.INTERN}
+    )
+    structure = models.ForeignKey(
+        InternshipStructure,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='allocated_periods'
+    )
+    department = models.CharField(max_length=120, default='Data Analytics')
+    source = models.CharField(max_length=100, default='BEAT')
+    period_number = models.PositiveIntegerField(default=1)
+    period_title = models.CharField(max_length=100, default='Internship 1')
+    start_date = models.DateField()
+    end_date = models.DateField()
+    duration = models.CharField(max_length=60, default='1 Month')
+    assigned_project = models.ForeignKey(
+        Project,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='period_allocations'
+    )
+    assigned_mentor = models.ForeignKey(
+        User,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='mentored_periods',
+        limit_choices_to={'role': UserRole.MENTOR}
+    )
+    status = models.CharField(
+        max_length=30,
+        choices=PeriodStatus.choices,
+        default=PeriodStatus.NOT_STARTED
+    )
+    completion_date = models.DateField(null=True, blank=True)
+    progress_percentage = models.PositiveIntegerField(default=0)
+    evaluation_score = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
+    evaluation_feedback = models.TextField(blank=True, default='')
+    override_by = models.ForeignKey(
+        User,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='overridden_internship_periods'
+    )
+    override_reason = models.TextField(blank=True, default='')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'internship_periods'
+        ordering = ['intern_id', 'period_number']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['intern', 'period_number'],
+                name='unique_intern_period_number'
+            )
+        ]
+
+    def __str__(self):
+        return f"{self.intern.username} - {self.period_title} ({self.start_date} to {self.end_date}) [{self.status}]"
+
 

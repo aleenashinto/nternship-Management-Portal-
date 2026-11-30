@@ -4,6 +4,9 @@ import api from '../../api/client';
 import Modal from '../../components/Modal';
 import {
   INTERN_STATUS_OPTIONS,
+  CANONICAL_DEPARTMENTS,
+  CANONICAL_SOURCES,
+  isSpecialBeatDataAnalytics,
   calculateDuration,
   exportInternRecords,
   generateUniqueInternUsername,
@@ -13,7 +16,7 @@ import {
   Users, UserPlus, UserCheck, Search, Eye, Pencil, Trash2,
   Upload, Download, FileSpreadsheet, RotateCcw, CheckCircle2,
   AlertCircle, KeyRound, Copy, Check, Power, ShieldCheck,
-  Image as ImageIcon, ArrowLeft
+  Image as ImageIcon, ArrowLeft, Layers, Sparkles
 } from 'lucide-react';
 
 const emptyInternForm = {
@@ -25,9 +28,10 @@ const emptyInternForm = {
   batch: 'Batch 2026-A',
   joining_date: new Date().toISOString().split('T')[0],
   end_date: '',
-  duration: '12 weeks',
+  duration: '4 Months',
   status: 'Active',
   department: 'Data Analytics',
+  source: 'BEAT',
   internship_role: '',
   college: '',
   gender: '',
@@ -71,6 +75,8 @@ const InternsList = ({ standaloneAddMode = false }) => {
 
   // Filters & Pagination
   const [searchTerm, setSearchTerm] = useState('');
+  const [departmentFilter, setDepartmentFilter] = useState('ALL');
+  const [sourceFilter, setSourceFilter] = useState('ALL');
   const [courseFilter, setCourseFilter] = useState('ALL');
   const [batchFilter, setBatchFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
@@ -202,6 +208,9 @@ const InternsList = ({ standaloneAddMode = false }) => {
       `${intern.first_name || ''} ${intern.last_name || ''}`.trim() ||
       intern.username ||
       '';
+    const deptVal = intern.department_name || intern.department || 'Data Analytics';
+    const srcVal = intern.source || 'BEAT';
+    const isBeatDA = isSpecialBeatDataAnalytics(deptVal, srcVal);
     setInternForm({
       full_name: fullName,
       email: intern.email || '',
@@ -211,9 +220,10 @@ const InternsList = ({ standaloneAddMode = false }) => {
       batch: intern.batch || 'Batch 2026-A',
       joining_date: intern.joining_date || intern.joiningDate || intern.start_date || '',
       end_date: intern.end_date || '',
-      duration: intern.duration || intern.internship_duration || '12 weeks',
+      duration: isBeatDA ? '4 Months' : (intern.duration || intern.internship_duration || '12 weeks'),
       status: intern.status || intern.intern_status || 'Active',
-      department: intern.department_name || intern.department || 'Data Analytics',
+      department: CANONICAL_DEPARTMENTS.includes(deptVal) ? deptVal : 'Data Analytics',
+      source: CANONICAL_SOURCES.includes(srcVal) ? srcVal : 'BEAT',
       internship_role: intern.internship_role || '',
       college: intern.college || '',
       gender: intern.gender || '',
@@ -468,6 +478,16 @@ const InternsList = ({ standaloneAddMode = false }) => {
         if (!matchSearch) return false;
       }
 
+      const iDept = (i.department_name || i.department || 'Data Analytics').toLowerCase();
+      if (departmentFilter !== 'ALL' && iDept !== departmentFilter.toLowerCase()) {
+        return false;
+      }
+
+      const iSource = (i.source || 'BEAT').toLowerCase();
+      if (sourceFilter !== 'ALL' && iSource !== sourceFilter.toLowerCase()) {
+        return false;
+      }
+
       const iCourse = (i.course_name || i.course || i.education_qualification || '').toLowerCase();
       if (courseFilter !== 'ALL' && iCourse !== courseFilter.toLowerCase()) {
         return false;
@@ -485,11 +505,11 @@ const InternsList = ({ standaloneAddMode = false }) => {
 
       return true;
     });
-  }, [interns, searchTerm, courseFilter, batchFilter, statusFilter]);
+  }, [interns, searchTerm, departmentFilter, sourceFilter, courseFilter, batchFilter, statusFilter]);
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchTerm, courseFilter, batchFilter, statusFilter, pageSize]);
+  }, [searchTerm, departmentFilter, sourceFilter, courseFilter, batchFilter, statusFilter, pageSize]);
 
   const totalPages = Math.max(1, Math.ceil(filteredInterns.length / pageSize));
   const paginatedInterns = useMemo(() => {
@@ -704,18 +724,80 @@ const InternsList = ({ standaloneAddMode = false }) => {
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-gray-700 mb-1">Internship Duration</label>
+            <label className="block text-xs font-bold text-gray-800 mb-1">Department *</label>
+            <select
+              value={internForm.department}
+              onChange={(e) => {
+                const nextDept = e.target.value;
+                const isBeatDA = isSpecialBeatDataAnalytics(nextDept, internForm.source);
+                setInternForm({
+                  ...internForm,
+                  department: nextDept,
+                  duration: isBeatDA ? '4 Months' : internForm.duration,
+                });
+              }}
+              className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm bg-white font-medium text-gray-900"
+            >
+              {CANONICAL_DEPARTMENTS.map((deptName) => (
+                <option key={deptName} value={deptName}>
+                  {deptName}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-gray-800 mb-1">Source *</label>
+            <select
+              value={internForm.source || 'BEAT'}
+              onChange={(e) => {
+                const nextSrc = e.target.value;
+                const isBeatDA = isSpecialBeatDataAnalytics(internForm.department, nextSrc);
+                setInternForm({
+                  ...internForm,
+                  source: nextSrc,
+                  duration: isBeatDA ? '4 Months' : internForm.duration,
+                });
+              }}
+              className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm bg-white font-semibold text-gray-900"
+            >
+              {CANONICAL_SOURCES.map((srcName) => (
+                <option key={srcName} value={srcName}>
+                  {srcName}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-gray-800 mb-1">
+              Internship Duration
+              {isSpecialBeatDataAnalytics(internForm.department, internForm.source) && (
+                <span className="ml-1.5 px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 text-[10px] font-bold">
+                  Auto 4×1M
+                </span>
+              )}
+            </label>
             <input
               type="text"
-              value={internForm.duration}
+              value={
+                isSpecialBeatDataAnalytics(internForm.department, internForm.source)
+                  ? '4 Months'
+                  : internForm.duration
+              }
+              readOnly={isSpecialBeatDataAnalytics(internForm.department, internForm.source)}
               onChange={(e) => setInternForm({ ...internForm, duration: e.target.value })}
-              placeholder="e.g. 12 weeks / 3 months"
-              className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm"
+              placeholder="e.g. 4 Months / 12 weeks"
+              className={`w-full px-3 py-2 border rounded-xl text-sm ${
+                isSpecialBeatDataAnalytics(internForm.department, internForm.source)
+                  ? 'border-blue-300 bg-blue-50/60 font-bold text-blue-900'
+                  : 'border-gray-200 bg-white'
+              }`}
             />
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-gray-700 mb-1">Status</label>
+            <label className="block text-xs font-bold text-gray-800 mb-1">Status</label>
             <select
               value={internForm.status}
               onChange={(e) => setInternForm({ ...internForm, status: e.target.value })}
@@ -731,22 +813,7 @@ const InternsList = ({ standaloneAddMode = false }) => {
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-gray-700 mb-1">Department</label>
-            <select
-              value={internForm.department}
-              onChange={(e) => setInternForm({ ...internForm, department: e.target.value })}
-              className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm bg-white"
-            >
-              {departments.map((d) => (
-                <option key={d.id || d.name} value={d.name}>
-                  {d.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-xs font-bold text-gray-700 mb-1">Assigned Mentor</label>
+            <label className="block text-xs font-bold text-gray-800 mb-1">Assigned Mentor</label>
             <select
               value={internForm.assigned_mentor}
               onChange={(e) => setInternForm({ ...internForm, assigned_mentor: e.target.value })}
@@ -762,8 +829,8 @@ const InternsList = ({ standaloneAddMode = false }) => {
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-gray-700 mb-1">Profile Photo (Optional)</label>
-            <label className="w-full px-3 py-2 border border-dashed border-gray-300 rounded-xl text-xs font-semibold text-gray-600 hover:border-blue-500 cursor-pointer flex items-center justify-center space-x-1.5 bg-slate-50/50">
+            <label className="block text-xs font-bold text-gray-800 mb-1">Profile Photo (Optional)</label>
+            <label className="w-full px-3 py-2 border border-dashed border-gray-300 rounded-xl text-xs font-semibold text-gray-700 hover:border-blue-500 cursor-pointer flex items-center justify-center space-x-1.5 bg-slate-50/50">
               <ImageIcon className="w-3.5 h-3.5 text-blue-600" />
               <span>{internForm.profile_photo ? 'Photo Selected' : 'Upload Image'}</span>
               <input
@@ -775,6 +842,23 @@ const InternsList = ({ standaloneAddMode = false }) => {
             </label>
           </div>
         </div>
+
+        {/* Special Business Rule Alert Banner when Data Analytics + BEAT is selected */}
+        {isSpecialBeatDataAnalytics(internForm.department, internForm.source) && (
+          <div className="p-3.5 rounded-2xl bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 flex items-start space-x-2.5 text-xs">
+            <Sparkles className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
+            <div>
+              <span className="font-bold text-blue-900">
+                Automated BEAT Data Analytics Allocation Active:
+              </span>{' '}
+              <span className="text-blue-800">
+                Because <strong>Department = Data Analytics</strong> and <strong>Source = BEAT</strong>, total duration is set to{' '}
+                <strong>4 Months</strong> and automatically divided into <strong>4 separate 1-Month Internship Periods</strong> (
+                <code className="font-mono">Internship 1</code> through <code className="font-mono">Internship 4</code>).
+              </span>
+            </div>
+          </div>
+        )}
 
         {/* Live Automatic Username & Temporary Password Preview Banner */}
         {!editingIntern && (liveUsernamePreview || liveTempPasswordPreview) && (
@@ -983,25 +1067,55 @@ const InternsList = ({ standaloneAddMode = false }) => {
         </div>
       )}
 
-      {/* Search by Name or Username + Filter by Course, Batch, Status */}
+      {/* Search by Name or Username + Filter by Department, Source, Course, Batch, Status */}
       <div className="bg-white p-4 rounded-2xl border border-gray-100 shadow-xs">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
-          <div className="md:col-span-4 flex items-center space-x-2 px-3 py-2 rounded-xl border border-gray-200 bg-slate-50/50">
-            <Search className="w-4 h-4 text-gray-400 shrink-0" />
+          <div className="md:col-span-3 flex items-center space-x-2 px-3 py-2 rounded-xl border border-gray-200 bg-slate-50/50">
+            <Search className="w-4 h-4 text-gray-500 shrink-0" />
             <input
               type="text"
-              placeholder="Search by name, username, email, or course code..."
+              placeholder="Search name, username, email, code..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full text-xs outline-none bg-transparent text-gray-800"
+              className="w-full text-xs outline-none bg-transparent text-gray-900"
             />
           </div>
 
-          <div className="md:col-span-3">
+          <div className="md:col-span-2">
+            <select
+              value={departmentFilter}
+              onChange={(e) => setDepartmentFilter(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs font-semibold bg-white text-gray-800"
+            >
+              <option value="ALL">All Departments</option>
+              {CANONICAL_DEPARTMENTS.map((d) => (
+                <option key={d} value={d}>
+                  {d}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="md:col-span-2">
+            <select
+              value={sourceFilter}
+              onChange={(e) => setSourceFilter(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs font-semibold bg-white text-gray-800"
+            >
+              <option value="ALL">All Sources</option>
+              {CANONICAL_SOURCES.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="md:col-span-2">
             <select
               value={courseFilter}
               onChange={(e) => setCourseFilter(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs font-medium bg-white text-gray-700"
+              className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs font-medium bg-white text-gray-800"
             >
               <option value="ALL">All Courses</option>
               {courseOptions.map((c) => (
@@ -1012,26 +1126,11 @@ const InternsList = ({ standaloneAddMode = false }) => {
             </select>
           </div>
 
-          <div className="md:col-span-2">
-            <select
-              value={batchFilter}
-              onChange={(e) => setBatchFilter(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl border border-gray-200 text-xs font-medium bg-white text-gray-700"
-            >
-              <option value="ALL">All Batches</option>
-              {batchOptions.map((b) => (
-                <option key={b} value={b}>
-                  {b}
-                </option>
-              ))}
-            </select>
-          </div>
-
           <div className="md:col-span-3 flex items-center space-x-2">
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="flex-1 px-3 py-2 rounded-xl border border-gray-200 text-xs font-medium bg-white text-gray-700"
+              className="flex-1 px-3 py-2 rounded-xl border border-gray-200 text-xs font-medium bg-white text-gray-800"
             >
               <option value="ALL">All Statuses</option>
               {INTERN_STATUS_OPTIONS.map((st) => (
@@ -1041,17 +1140,19 @@ const InternsList = ({ standaloneAddMode = false }) => {
               ))}
             </select>
 
-            {(searchTerm || courseFilter !== 'ALL' || batchFilter !== 'ALL' || statusFilter !== 'ALL') && (
+            {(searchTerm || departmentFilter !== 'ALL' || sourceFilter !== 'ALL' || courseFilter !== 'ALL' || batchFilter !== 'ALL' || statusFilter !== 'ALL') && (
               <button
                 type="button"
                 onClick={() => {
                   setSearchTerm('');
+                  setDepartmentFilter('ALL');
+                  setSourceFilter('ALL');
                   setCourseFilter('ALL');
                   setBatchFilter('ALL');
                   setStatusFilter('ALL');
                 }}
                 title="Reset Filters"
-                className="p-2 rounded-xl border border-gray-200 text-gray-500 hover:bg-gray-100"
+                className="p-2 rounded-xl border border-gray-200 text-gray-600 hover:bg-gray-100"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
               </button>
@@ -1060,33 +1161,37 @@ const InternsList = ({ standaloneAddMode = false }) => {
         </div>
       </div>
 
-      {/* Intern Management Table: Name | Username | Course | Course Code | Batch | Status | Actions */}
+      {/* Intern Management Table: Name | Username | Department | Source | Course & Code | Duration | Status | Actions */}
       <div className="bg-white rounded-2xl border border-gray-100 shadow-xs overflow-hidden">
         {loading ? (
-          <div className="p-12 text-center text-gray-500 text-sm">Loading intern accounts...</div>
+          <div className="p-12 text-center text-gray-600 text-sm">Loading intern accounts...</div>
         ) : filteredInterns.length === 0 ? (
           <div className="p-12 text-center space-y-2">
-            <p className="text-sm font-semibold text-gray-600">No intern accounts match your filters.</p>
+            <p className="text-sm font-semibold text-gray-700">No intern accounts match your filters.</p>
           </div>
         ) : (
           <>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 text-gray-500 text-[11px] font-bold uppercase tracking-wider border-b border-gray-100">
+                <thead className="bg-slate-100 text-slate-700 text-[11px] font-bold uppercase tracking-wider border-b border-gray-200">
                   <tr>
-                    <th className="px-5 py-3.5">Name</th>
-                    <th className="px-5 py-3.5">Username</th>
-                    <th className="px-5 py-3.5">Course</th>
-                    <th className="px-5 py-3.5">Course Code</th>
-                    <th className="px-5 py-3.5">Batch</th>
-                    <th className="px-5 py-3.5">Status</th>
-                    <th className="px-5 py-3.5 text-right">Actions</th>
+                    <th className="px-4 py-3.5">Name</th>
+                    <th className="px-4 py-3.5">Username</th>
+                    <th className="px-4 py-3.5">Department</th>
+                    <th className="px-4 py-3.5">Source</th>
+                    <th className="px-4 py-3.5">Course & Code</th>
+                    <th className="px-4 py-3.5">Duration & Periods</th>
+                    <th className="px-4 py-3.5">Status</th>
+                    <th className="px-4 py-3.5 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
                   {paginatedInterns.map((intern) => {
                     const statusVal = intern.status || intern.intern_status || 'Active';
                     const isActive = statusVal.toLowerCase() === 'active';
+                    const deptVal = intern.department_name || intern.department || 'Data Analytics';
+                    const sourceVal = intern.source || 'BEAT';
+                    const isBeatDA = isSpecialBeatDataAnalytics(deptVal, sourceVal);
                     const courseVal =
                       intern.course_name ||
                       intern.courseName ||
@@ -1094,10 +1199,15 @@ const InternsList = ({ standaloneAddMode = false }) => {
                       intern.education_qualification ||
                       'Data Analytics';
                     const codeVal = intern.course_code || intern.courseCode || 'DA01';
+                    const periodCount = Array.isArray(intern.internship_periods)
+                      ? intern.internship_periods.length
+                      : isBeatDA
+                      ? 4
+                      : 1;
 
                     return (
                       <tr key={intern.id} className="hover:bg-slate-50/80 transition-colors">
-                        <td className="px-5 py-3.5">
+                        <td className="px-4 py-3.5">
                           <div className="flex items-center space-x-2.5">
                             {intern.profile_photo ? (
                               <img
@@ -1114,12 +1224,12 @@ const InternsList = ({ standaloneAddMode = false }) => {
                               <div className="font-bold text-gray-900">
                                 {intern.full_name || intern.username}
                               </div>
-                              <div className="text-[11px] text-gray-400">{intern.email}</div>
+                              <div className="text-[11px] text-gray-600">{intern.email}</div>
                             </div>
                           </div>
                         </td>
 
-                        <td className="px-5 py-3.5 whitespace-nowrap">
+                        <td className="px-4 py-3.5 whitespace-nowrap">
                           <div className="flex items-center space-x-1.5">
                             <span className="font-mono font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md">
                               {intern.username}
@@ -1135,26 +1245,54 @@ const InternsList = ({ standaloneAddMode = false }) => {
                           </div>
                         </td>
 
-                        <td className="px-5 py-3.5 font-medium text-gray-800">
-                          <div>{courseVal}</div>
-                          <div className="text-[10px] text-gray-400">
+                        <td className="px-4 py-3.5 whitespace-nowrap">
+                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-lg bg-slate-100 text-slate-800 font-bold text-[11px]">
+                            {deptVal}
+                          </span>
+                        </td>
+
+                        <td className="px-4 py-3.5 whitespace-nowrap">
+                          <span
+                            className={`inline-flex items-center px-2.5 py-0.5 rounded-lg font-bold text-[11px] border ${
+                              sourceVal === 'BEAT'
+                                ? 'bg-indigo-50 text-indigo-800 border-indigo-200'
+                                : 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                            }`}
+                          >
+                            {sourceVal}
+                          </span>
+                        </td>
+
+                        <td className="px-4 py-3.5 font-medium text-gray-800">
+                          <div className="flex items-center space-x-1.5">
+                            <span>{courseVal}</span>
+                            <span className="font-mono font-bold text-[10px] text-gray-700 bg-slate-100 px-1.5 py-0.5 rounded">
+                              {codeVal}
+                            </span>
+                          </div>
+                          <div className="text-[10px] text-gray-600">
                             {intern.assigned_mentor_name
                               ? `Mentor: ${intern.assigned_mentor_name}`
                               : 'Mentor: Unassigned'}
                           </div>
                         </td>
 
-                        <td className="px-5 py-3.5 whitespace-nowrap">
-                          <span className="font-mono font-bold text-gray-700 bg-slate-100 px-2 py-0.5 rounded">
-                            {codeVal}
-                          </span>
+                        <td className="px-4 py-3.5 whitespace-nowrap">
+                          <div className="font-bold text-gray-900">
+                            {isBeatDA ? '4 Months' : intern.duration || intern.internship_duration || '3 Months'}
+                          </div>
+                          <Link
+                            to="/hr/periods"
+                            className="inline-flex items-center space-x-1 text-[10px] font-bold text-blue-700 hover:underline"
+                          >
+                            <Layers className="w-3 h-3" />
+                            <span>
+                              {periodCount} {periodCount === 1 ? 'Period' : 'Periods'} {isBeatDA ? '(4×1M BEAT)' : ''}
+                            </span>
+                          </Link>
                         </td>
 
-                        <td className="px-5 py-3.5 whitespace-nowrap text-gray-700 font-medium">
-                          {intern.batch || 'Batch 2026-A'}
-                        </td>
-
-                        <td className="px-5 py-3.5 whitespace-nowrap">
+                        <td className="px-4 py-3.5 whitespace-nowrap">
                           <span
                             className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${statusBadgeStyle(
                               statusVal
@@ -1164,7 +1302,7 @@ const InternsList = ({ standaloneAddMode = false }) => {
                           </span>
                         </td>
 
-                        <td className="px-5 py-3.5 text-right whitespace-nowrap">
+                        <td className="px-4 py-3.5 text-right whitespace-nowrap">
                           <div className="inline-flex items-center justify-end gap-1">
                             <button
                               type="button"
@@ -1392,44 +1530,56 @@ const InternsList = ({ standaloneAddMode = false }) => {
 
             <div className="grid grid-cols-2 gap-3">
               <div className="p-3 rounded-xl border border-gray-100">
-                <span className="text-gray-400 block">Email Address</span>
+                <span className="text-gray-500 block">Department</span>
+                <span className="font-bold text-gray-900">
+                  {viewingIntern.department_name || viewingIntern.department || 'Data Analytics'}
+                </span>
+              </div>
+              <div className="p-3 rounded-xl border border-gray-100">
+                <span className="text-gray-500 block">Source</span>
+                <span className="font-bold text-blue-700">
+                  {viewingIntern.source || 'BEAT'}
+                </span>
+              </div>
+              <div className="p-3 rounded-xl border border-gray-100">
+                <span className="text-gray-500 block">Email Address</span>
                 <span className="font-semibold text-gray-800">{viewingIntern.email}</span>
               </div>
               <div className="p-3 rounded-xl border border-gray-100">
-                <span className="text-gray-400 block">Phone Number</span>
+                <span className="text-gray-500 block">Phone Number</span>
                 <span className="font-semibold text-gray-800">{viewingIntern.phone || '—'}</span>
               </div>
               <div className="p-3 rounded-xl border border-gray-100">
-                <span className="text-gray-400 block">Course Name</span>
+                <span className="text-gray-500 block">Course Name</span>
                 <span className="font-semibold text-gray-800">
                   {viewingIntern.course_name || viewingIntern.course || '—'}
                 </span>
               </div>
               <div className="p-3 rounded-xl border border-gray-100">
-                <span className="text-gray-400 block">Course Code</span>
+                <span className="text-gray-500 block">Course Code</span>
                 <span className="font-mono font-bold text-blue-700">
                   {viewingIntern.course_code || '—'}
                 </span>
               </div>
               <div className="p-3 rounded-xl border border-gray-100">
-                <span className="text-gray-400 block">Batch</span>
+                <span className="text-gray-500 block">Batch</span>
                 <span className="font-semibold text-gray-800">{viewingIntern.batch || 'Batch 2026-A'}</span>
               </div>
               <div className="p-3 rounded-xl border border-gray-100">
-                <span className="text-gray-400 block">Joining Date & Duration</span>
+                <span className="text-gray-500 block">Joining Date & Duration</span>
                 <span className="font-semibold text-gray-800">
                   {viewingIntern.joining_date || viewingIntern.start_date || '—'} •{' '}
-                  {viewingIntern.duration || viewingIntern.internship_duration || '12 weeks'}
+                  {viewingIntern.duration || viewingIntern.internship_duration || '4 Months'}
                 </span>
               </div>
               <div className="p-3 rounded-xl border border-gray-100">
-                <span className="text-gray-400 block">Assigned Mentor</span>
+                <span className="text-gray-500 block">Assigned Mentor</span>
                 <span className="font-semibold text-gray-800">
                   {viewingIntern.assigned_mentor_name || 'Unassigned'}
                 </span>
               </div>
               <div className="p-3 rounded-xl border border-gray-100">
-                <span className="text-gray-400 block">Password Security</span>
+                <span className="text-gray-500 block">Password Security</span>
                 <span className="font-semibold text-gray-800">
                   {viewingIntern.must_change_password || viewingIntern.mustChangePassword
                     ? 'Pending First-Login Change'
@@ -1437,6 +1587,39 @@ const InternsList = ({ standaloneAddMode = false }) => {
                 </span>
               </div>
             </div>
+
+            {Array.isArray(viewingIntern.internship_periods) && viewingIntern.internship_periods.length > 0 && (
+              <div className="p-3.5 rounded-2xl border border-blue-100 bg-blue-50/40 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-blue-800">
+                    Allocated Internship Periods ({viewingIntern.internship_periods.length})
+                  </span>
+                  <Link
+                    to="/hr/periods"
+                    className="text-[11px] font-bold text-blue-600 hover:underline"
+                  >
+                    Manage All Periods →
+                  </Link>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {viewingIntern.internship_periods.map((p) => (
+                    <div key={p.id || p.period_number} className="p-2.5 rounded-xl bg-white border border-gray-200 flex items-center justify-between">
+                      <div>
+                        <span className="font-bold text-gray-900 block">
+                          {p.period_name || `Internship ${p.period_number}`} ({p.duration})
+                        </span>
+                        <span className="text-[10px] text-gray-600">
+                          {p.start_date} → {p.end_date}
+                        </span>
+                      </div>
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-800">
+                        {p.status}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <div className="flex justify-end space-x-2 pt-2">
               <button

@@ -308,6 +308,7 @@ class InternshipPortalEndToEndTests(TestCase):
                 "college": "IIT Madras",
                 "course": "B.Tech Data Science",
                 "department": "Data Analytics",
+                "source": "Direct DatGUC",
                 "internship_role": "Data Analytics Intern",
                 "start_date": "2026-06-01",
                 "end_date": "2026-08-24",
@@ -704,6 +705,195 @@ class InternshipPortalEndToEndTests(TestCase):
         self.assertEqual(reset_res.status_code, 200)
         self.assertEqual(reset_res.data["temporary_password"], "AleenaMathewPYFS01")
         self.assertTrue(reset_res.data["must_change_password"])
+
+    def test_attendance_structure_project_duration_and_beat_4_period_allocation(self):
+        from .models import StaffAttendance, InternshipStructure, InternshipPeriod
+
+        # --- A. STAFF ATTENDANCE (Punch-In, Punch-Out, Duplicate Prevention, RBAC) ---
+        for staff_user in [self.hr, self.mentor, self.intern]:
+            self.client.force_authenticate(user=staff_user)
+
+            # Punch-out before punch-in -> rejected with 400
+            bad_out = self.client.post("/api/attendance/punch-out/")
+            self.assertEqual(bad_out.status_code, 400)
+
+            # Valid punch-in -> 201
+            in_res = self.client.post("/api/attendance/punch-in/", {"notes": "Morning shift"}, format="json")
+            self.assertEqual(in_res.status_code, 201)
+            self.assertEqual(in_res.data["status"], "Present")
+            self.assertIsNotNone(in_res.data["punch_in_time"])
+            self.assertIsNone(in_res.data["punch_out_time"])
+
+            # Duplicate active punch-in -> rejected with 400
+            dup_in = self.client.post("/api/attendance/punch-in/")
+            self.assertEqual(dup_in.status_code, 400)
+
+            # Valid punch-out -> 200 with calculated working hours
+            out_res = self.client.post("/api/attendance/punch-out/")
+            self.assertEqual(out_res.status_code, 200)
+            self.assertIsNotNone(out_res.data["punch_out_time"])
+            self.assertIsNotNone(out_res.data["total_hours"])
+
+        # RBAC: Intern only sees their own attendance; HR sees all 3 staff records + summary
+        self.client.force_authenticate(user=self.intern)
+        intern_att = self.client.get("/api/attendance/")
+        self.assertEqual(intern_att.status_code, 200)
+        self.assertEqual(len(intern_att.data["records"]), 1)
+
+        self.client.force_authenticate(user=self.hr)
+        hr_att = self.client.get("/api/attendance/")
+        self.assertEqual(hr_att.status_code, 200)
+        self.assertEqual(len(hr_att.data["records"]), 3)
+        self.assertGreaterEqual(hr_att.data["summary"]["present_today"], 3)
+
+        # --- B. INTERNSHIP STRUCTURE MANAGEMENT ---
+        struct_list = self.client.get("/api/internship-structures/")
+        self.assertEqual(struct_list.status_code, 200)
+        self.assertGreaterEqual(len(struct_list.data), 6)
+
+        # Duplicate structure for (Data Analytics, BEAT) -> rejected with 400
+        dup_struct = self.client.post(
+            "/api/internship-structures/",
+            {
+                "department": "Data Analytics",
+                "source": "BEAT",
+                "total_duration": "4 Months",
+                "duration_months": 4,
+                "total_projects": 4,
+            },
+            format="json",
+        )
+        self.assertEqual(dup_struct.status_code, 400)
+
+        # Create a custom structure for Financial Analytics + BEAT
+        new_struct = self.client.post(
+            "/api/internship-structures/",
+            {
+                "department": "Financial Analytics",
+                "source": "BEAT",
+                "total_duration": "2 Months",
+                "duration_months": 2,
+                "total_projects": 2,
+            },
+            format="json",
+        )
+        self.assertEqual(new_struct.status_code, 201)
+
+        # --- C. PROJECT DURATION MANAGEMENT ---
+        proj_create = self.client.post(
+            "/api/mentor/projects/",
+            {
+                "title": "Customer Churn Cohort Analytics",
+                "description": "1-Month BEAT Data Analytics Period 1 Project",
+                "department": "Data Analytics",
+                "project_duration": "1 Month",
+                "duration_months": 1,
+                "duration_days": 30,
+            },
+            format="json",
+        )
+        self.assertEqual(proj_create.status_code, 201)
+        self.assertEqual(proj_create.data["project_duration"], "1 Month")
+        self.assertEqual(proj_create.data["department"], "Data Analytics")
+
+        # --- D. AUTOMATED 4-PERIOD ALLOCATION FOR DATA ANALYTICS + BEAT ---
+        beat_intern_res = self.client.post(
+            "/api/hr/interns/",
+            {
+                "full_name": "Rohan Varma",
+                "email": "rohan.varma@beat.local",
+                "phone": "+91 9847111222",
+                "course_name": "Data Analytics Mastery",
+                "course_code": "DA01",
+                "department": "Data Analytics",
+                "source": "BEAT",
+                "start_date": "2027-01-01",
+                "assigned_mentor": self.mentor.id,
+                "status": "Active",
+            },
+            format="json",
+        )
+        self.assertEqual(beat_intern_res.status_code, 201)
+        self.assertEqual(beat_intern_res.data["department"], "Data Analytics")
+        self.assertEqual(beat_intern_res.data["source"], "BEAT")
+        self.assertEqual(beat_intern_res.data["duration"], "4 Months")
+
+        periods = beat_intern_res.data["internship_periods"]
+        self.assertEqual(len(periods), 4)
+        expected_boundaries = [
+            (1, "Internship 1", "1 Month", "2027-01-01", "2027-01-31"),
+            (2, "Internship 2", "1 Month", "2027-02-01", "2027-02-28"),
+            (3, "Internship 3", "1 Month", "2027-03-01", "2027-03-31"),
+            (4, "Internship 4", "1 Month", "2027-04-01", "2027-04-30"),
+        ]
+        for idx, (p_num, p_name, p_dur, s_date, e_date) in enumerate(expected_boundaries):
+            self.assertEqual(periods[idx]["period_number"], p_num)
+            self.assertEqual(periods[idx]["period_name"], p_name)
+            self.assertEqual(periods[idx]["duration"], p_dur)
+            self.assertEqual(str(periods[idx]["start_date"]), s_date)
+            self.assertEqual(str(periods[idx]["end_date"]), e_date)
+
+        # Sequential Period Guard: Advancing Period 2 to 'Ongoing' while Period 1 is 'Not Started' fails with 400
+        period_1_id = periods[0]["id"]
+        period_2_id = periods[1]["id"]
+        premature_p2 = self.client.patch(
+            f"/api/internship-periods/{period_2_id}/",
+            {"status": "Ongoing"},
+            format="json",
+        )
+        self.assertEqual(premature_p2.status_code, 400)
+
+        # Admin/HR Override with audit reason succeeds
+        override_p2 = self.client.patch(
+            f"/api/internship-periods/{period_2_id}/",
+            {
+                "status": "Ongoing",
+                "admin_override": True,
+                "override_reason": "Parallel dataset preparation approved by HR",
+            },
+            format="json",
+        )
+        self.assertEqual(override_p2.status_code, 200)
+        self.assertEqual(override_p2.data["status"], "Ongoing")
+        self.assertTrue(override_p2.data["admin_override"])
+
+        # Assign 1-Month project to Period 1 and mark Completed
+        complete_p1 = self.client.patch(
+            f"/api/internship-periods/{period_1_id}/",
+            {
+                "project": proj_create.data["id"],
+                "status": "Completed",
+                "progress_percentage": 100,
+                "evaluation_score": 95.0,
+            },
+            format="json",
+        )
+        self.assertEqual(complete_p1.status_code, 200)
+        self.assertEqual(complete_p1.data["status"], "Completed")
+        self.assertIsNotNone(complete_p1.data["completion_date"])
+
+        # --- E. NON-BEAT / OTHER DEPARTMENT DOES NOT TRIGGER 4-PERIOD BEAT RULE ---
+        other_intern_res = self.client.post(
+            "/api/hr/interns/",
+            {
+                "full_name": "Meera Krishnan",
+                "email": "meera.k@datguc.local",
+                "phone": "+91 9847333444",
+                "course_name": "HR Analytics Track",
+                "course_code": "HRA01",
+                "department": "HR Analytics",
+                "source": "Direct DatGUC",
+                "start_date": "2027-01-01",
+                "duration": "2 Months",
+                "status": "Active",
+            },
+            format="json",
+        )
+        self.assertEqual(other_intern_res.status_code, 201)
+        self.assertEqual(other_intern_res.data["department"], "HR Analytics")
+        self.assertEqual(other_intern_res.data["source"], "Direct DatGUC")
+        self.assertEqual(len(other_intern_res.data["internship_periods"]), 2)
+
 
 
 

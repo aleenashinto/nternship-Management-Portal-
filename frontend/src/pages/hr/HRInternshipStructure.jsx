@@ -1,0 +1,489 @@
+import React, { useState, useEffect, useMemo } from 'react';
+import api from '../../api/client';
+import Modal from '../../components/Modal';
+import {
+  CANONICAL_DEPARTMENTS,
+  CANONICAL_SOURCES,
+  isSpecialBeatDataAnalytics,
+} from '../../utils/internSpreadsheet';
+import {
+  Layers, Plus, Pencil, Trash2, Search, CheckCircle2,
+  AlertCircle, RotateCcw, ShieldCheck
+} from 'lucide-react';
+
+const emptyStructureForm = {
+  department: 'Data Analytics',
+  source: 'BEAT',
+  total_duration_months: 4,
+  number_of_projects: 4,
+  description: '',
+};
+
+const HRInternshipStructure = () => {
+  const [structures, setStructures] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [deptFilter, setDeptFilter] = useState('ALL');
+  const [toast, setToast] = useState(null);
+
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingStructure, setEditingStructure] = useState(null);
+  const [form, setForm] = useState(emptyStructureForm);
+  const [deletingStructure, setDeletingStructure] = useState(null);
+  const [saving, setSaving] = useState(false);
+
+  const showToast = (type, text) => {
+    setToast({ type, text });
+    setTimeout(() => setToast(null), 4500);
+  };
+
+  const fetchStructures = async () => {
+    try {
+      setLoading(true);
+      const res = await api.get('/internship-structures/');
+      const list = Array.isArray(res.data?.results ?? res.data)
+        ? res.data?.results ?? res.data
+        : [];
+      setStructures(list);
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchStructures();
+  }, []);
+
+  const handleDeptOrSourceChange = (field, val) => {
+    setForm((prev) => {
+      const next = { ...prev, [field]: val };
+      if (isSpecialBeatDataAnalytics(next.department, next.source)) {
+        next.total_duration_months = 4;
+        next.number_of_projects = 4;
+      }
+      return next;
+    });
+  };
+
+  const openAddModal = () => {
+    setEditingStructure(null);
+    setForm({
+      department: 'HR Analytics',
+      source: 'Direct DatGUC',
+      total_duration_months: 2,
+      number_of_projects: 2,
+      description: '',
+    });
+    setIsModalOpen(true);
+  };
+
+  const openEditModal = (s) => {
+    setEditingStructure(s);
+    setForm({
+      department: s.department || 'Data Analytics',
+      source: s.source || 'ALL',
+      total_duration_months: s.total_duration_months || 1,
+      number_of_projects: s.number_of_projects || 1,
+      description: s.description || '',
+    });
+    setIsModalOpen(true);
+  };
+
+  const handleSave = async (e) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      const payload = {
+        ...form,
+        total_duration_months: Number(form.total_duration_months) || 1,
+        number_of_projects: Number(form.number_of_projects) || 1,
+      };
+      if (editingStructure) {
+        await api.patch(`/internship-structures/${editingStructure.id}/`, payload);
+        showToast('success', `Updated internship structure for ${form.department}.`);
+      } else {
+        await api.post('/internship-structures/', payload);
+        showToast('success', `Added internship structure for ${form.department}.`);
+      }
+      setIsModalOpen(false);
+      setEditingStructure(null);
+      fetchStructures();
+    } catch (err) {
+      const errData = err.response?.data || {};
+      const msg =
+        errData.detail ||
+        errData.non_field_errors?.[0] ||
+        'Could not save internship structure (duplicate or conflicting rule).';
+      showToast('error', msg);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (!deletingStructure) return;
+    try {
+      await api.delete(`/internship-structures/${deletingStructure.id}/`);
+      showToast('success', `Deleted internship structure for ${deletingStructure.department}.`);
+      setDeletingStructure(null);
+      fetchStructures();
+    } catch (err) {
+      showToast(
+        'error',
+        err.response?.data?.detail ||
+          'Cannot delete this structure while it is referenced by active internships.'
+      );
+      setDeletingStructure(null);
+    }
+  };
+
+  const filteredStructures = useMemo(() => {
+    return structures.filter((s) => {
+      if (deptFilter !== 'ALL' && (s.department || '').toLowerCase() !== deptFilter.toLowerCase()) {
+        return false;
+      }
+      const q = searchTerm.trim().toLowerCase();
+      if (q) {
+        return (
+          (s.department || '').toLowerCase().includes(q) ||
+          (s.source || '').toLowerCase().includes(q) ||
+          (s.description || '').toLowerCase().includes(q)
+        );
+      }
+      return true;
+    });
+  }, [structures, deptFilter, searchTerm]);
+
+  const isLockedBeatDA = isSpecialBeatDataAnalytics(form.department, form.source);
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <span className="px-2.5 py-0.5 text-xs font-bold uppercase tracking-wider rounded-full bg-blue-50 text-blue-700 border border-blue-200">
+            Phase 4 • Internship Structure Governance
+          </span>
+          <h1 className="text-xl font-bold text-slate-900 mt-1">
+            Internship Structure Management
+          </h1>
+          <p className="text-sm text-slate-600 mt-0.5">
+            Define total internship duration (months) and required project counts by Department and Source.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={openAddModal}
+          className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm inline-flex items-center space-x-2"
+        >
+          <Plus className="w-4 h-4" />
+          <span>Add Internship Structure</span>
+        </button>
+      </div>
+
+      {/* Toast */}
+      {toast && (
+        <div
+          className={`p-4 rounded-2xl border flex items-center justify-between text-sm font-medium ${
+            toast.type === 'error'
+              ? 'bg-red-50 border-red-200 text-red-800'
+              : 'bg-emerald-50 border-emerald-200 text-emerald-900'
+          }`}
+        >
+          <div className="flex items-center space-x-2">
+            {toast.type === 'error' ? (
+              <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
+            ) : (
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            )}
+            <span>{toast.text}</span>
+          </div>
+          <button onClick={() => setToast(null)} className="underline text-xs">
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {/* Search & Department Filter */}
+      <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row items-center gap-3">
+        <div className="flex-1 w-full flex items-center space-x-2 px-3.5 py-2 rounded-xl border border-slate-300 bg-slate-50">
+          <Search className="w-4 h-4 text-slate-500" />
+          <input
+            type="text"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            placeholder="Search by department, source, or description..."
+            className="w-full text-xs text-slate-900 outline-none bg-transparent"
+          />
+        </div>
+
+        <select
+          value={deptFilter}
+          onChange={(e) => setDeptFilter(e.target.value)}
+          className="w-full sm:w-56 px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-800 bg-white"
+        >
+          <option value="ALL">All 6 Departments</option>
+          {CANONICAL_DEPARTMENTS.map((d) => (
+            <option key={d} value={d}>
+              {d}
+            </option>
+          ))}
+        </select>
+
+        {(searchTerm || deptFilter !== 'ALL') && (
+          <button
+            type="button"
+            onClick={() => {
+              setSearchTerm('');
+              setDeptFilter('ALL');
+            }}
+            className="p-2 rounded-xl border border-slate-300 text-slate-600 hover:bg-slate-100"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+          </button>
+        )}
+      </div>
+
+      {/* Table: Department | Total Duration | Number of Projects */}
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+        {loading ? (
+          <div className="p-12 text-center text-slate-600 text-sm">Loading internship structures...</div>
+        ) : filteredStructures.length === 0 ? (
+          <div className="p-12 text-center text-slate-500 text-sm">
+            No internship structures found for the selected filter.
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-100 text-slate-700 text-xs font-bold uppercase tracking-wider border-b border-slate-200">
+                <tr>
+                  <th className="px-6 py-4">Department</th>
+                  <th className="px-6 py-4">Source Rule</th>
+                  <th className="px-6 py-4">Total Duration</th>
+                  <th className="px-6 py-4">Number of Projects</th>
+                  <th className="px-6 py-4">Created / Updated</th>
+                  <th className="px-6 py-4 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200">
+                {filteredStructures.map((s) => {
+                  const isBeatRule = isSpecialBeatDataAnalytics(s.department, s.source);
+                  return (
+                    <tr key={s.id} className="hover:bg-slate-50 transition-colors">
+                      <td className="px-6 py-4">
+                        <div className="font-bold text-slate-900 text-sm">{s.department}</div>
+                        {s.description && (
+                          <div className="text-xs text-slate-600 mt-0.5">{s.description}</div>
+                        )}
+                      </td>
+                      <td className="px-6 py-4">
+                        <span
+                          className={`px-2.5 py-1 rounded-full text-xs font-bold border ${
+                            isBeatRule
+                              ? 'bg-purple-50 text-purple-800 border-purple-300'
+                              : 'bg-slate-100 text-slate-800 border-slate-300'
+                          }`}
+                        >
+                          {s.source === 'ALL' ? 'All Sources (Default)' : s.source}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4">
+                        <span className="px-3 py-1 rounded-lg font-bold text-blue-800 bg-blue-50 border border-blue-200">
+                          {s.total_duration || `${s.total_duration_months} Months`}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4">
+                        <span className="px-3 py-1 rounded-lg font-bold text-emerald-800 bg-emerald-50 border border-emerald-200">
+                          {s.number_of_projects} {s.number_of_projects === 1 ? 'Project' : 'Projects'}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4 text-slate-600 whitespace-nowrap">
+                        {s.updated_at ? new Date(s.updated_at).toLocaleDateString() : '2026-06-01'}
+                      </td>
+                      <td className="px-6 py-4 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => openEditModal(s)}
+                            className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-blue-50 hover:bg-blue-100 text-blue-800 inline-flex items-center space-x-1"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                            <span>Edit</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setDeletingStructure(s)}
+                            className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-800 inline-flex items-center space-x-1"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>Delete</span>
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* Add / Edit Modal */}
+      <Modal
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        title={editingStructure ? 'Edit Internship Structure' : 'Add Internship Structure'}
+      >
+        <form onSubmit={handleSave} className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label className="block text-xs font-bold text-slate-800 mb-1">Department *</label>
+              <select
+                value={form.department}
+                onChange={(e) => handleDeptOrSourceChange('department', e.target.value)}
+                className="w-full px-3 py-2.5 border border-slate-300 rounded-xl text-sm font-semibold text-slate-900 bg-white"
+              >
+                {CANONICAL_DEPARTMENTS.map((d) => (
+                  <option key={d} value={d}>
+                    {d}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-800 mb-1">Applicable Source *</label>
+              <select
+                value={form.source}
+                onChange={(e) => handleDeptOrSourceChange('source', e.target.value)}
+                className="w-full px-3 py-2.5 border border-slate-300 rounded-xl text-sm font-semibold text-slate-900 bg-white"
+              >
+                <option value="ALL">ALL (Default for Department)</option>
+                {CANONICAL_SOURCES.map((src) => (
+                  <option key={src} value={src}>
+                    {src}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-800 mb-1">
+                Total Internship Duration (Months) *
+              </label>
+              <input
+                type="number"
+                min={1}
+                max={24}
+                required
+                disabled={isLockedBeatDA}
+                value={form.total_duration_months}
+                onChange={(e) =>
+                  setForm({ ...form, total_duration_months: Number(e.target.value) })
+                }
+                className="w-full px-3 py-2.5 border border-slate-300 rounded-xl text-sm font-semibold text-slate-900 disabled:bg-slate-100"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-800 mb-1">
+                Number of Projects *
+              </label>
+              <input
+                type="number"
+                min={1}
+                max={24}
+                required
+                disabled={isLockedBeatDA}
+                value={form.number_of_projects}
+                onChange={(e) =>
+                  setForm({ ...form, number_of_projects: Number(e.target.value) })
+                }
+                className="w-full px-3 py-2.5 border border-slate-300 rounded-xl text-sm font-semibold text-slate-900 disabled:bg-slate-100"
+              />
+            </div>
+          </div>
+
+          {isLockedBeatDA && (
+            <div className="p-3 rounded-xl bg-purple-50 border border-purple-200 flex items-center space-x-2 text-xs text-purple-900 font-semibold">
+              <ShieldCheck className="w-4 h-4 text-purple-700 shrink-0" />
+              <span>
+                Business Rule Active: Data Analytics + BEAT requires exactly 4 Months (4 × 1-Month Internship Periods & 4 Projects).
+              </span>
+            </div>
+          )}
+
+          <div>
+            <label className="block text-xs font-bold text-slate-800 mb-1">Description</label>
+            <textarea
+              rows={2}
+              value={form.description}
+              onChange={(e) => setForm({ ...form, description: e.target.value })}
+              placeholder="Describe the cohort structure and project milestones..."
+              className="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm text-slate-900"
+            />
+          </div>
+
+          <div className="flex justify-end space-x-2 pt-2">
+            <button
+              type="button"
+              onClick={() => setIsModalOpen(false)}
+              className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-100"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="px-5 py-2 rounded-xl text-xs font-bold text-white bg-blue-600 hover:bg-blue-700"
+            >
+              {saving ? 'Saving...' : 'Save Structure'}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Delete Confirmation Modal */}
+      <Modal
+        isOpen={!!deletingStructure}
+        onClose={() => setDeletingStructure(null)}
+        title="Delete Internship Structure"
+        maxWidth="max-w-md"
+      >
+        {deletingStructure && (
+          <div className="space-y-4">
+            <p className="text-sm text-slate-700">
+              Are you sure you want to delete the internship structure for{' '}
+              <strong>
+                {deletingStructure.department} ({deletingStructure.source})
+              </strong>
+              ?
+            </p>
+            <div className="flex justify-end space-x-2">
+              <button
+                type="button"
+                onClick={() => setDeletingStructure(null)}
+                className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleDelete}
+                className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-rose-600 hover:bg-rose-700"
+              >
+                Confirm Delete
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
+    </div>
+  );
+};
+
+export default HRInternshipStructure;

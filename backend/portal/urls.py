@@ -18,7 +18,8 @@ from .views import (
     NotificationViewSet, DeadlineReminderCheckView,
     PublicWebsiteConfigView, AdminBrandingView, AdminBrandingUploadView,
     AdminBrandingLogoDeleteView, AdminThemeView, AdminThemeDraftView,
-    AdminThemePublishView, AdminThemeResetView
+    AdminThemePublishView, AdminThemeResetView,
+    StaffAttendanceViewSet, InternshipStructureViewSet, InternshipPeriodViewSet
 )
 from .openapi import OpenAPISchemaView, SwaggerDocsView
 
@@ -29,6 +30,11 @@ router.register(r'hr/interns', HRInternViewSet, basename='hr-interns')
 router.register(r'hr/certificates', HRCertificatesViewSet, basename='hr-certificates')
 router.register(r'hr/departments', HRDepartmentViewSet, basename='hr-departments')
 router.register(r'hr/programs', HRProgramViewSet, basename='hr-programs')
+
+# Staff Attendance, Internship Structure & Internship Periods ViewSets
+router.register(r'attendance', StaffAttendanceViewSet, basename='staff-attendance')
+router.register(r'internship-structures', InternshipStructureViewSet, basename='internship-structures')
+router.register(r'internship-periods', InternshipPeriodViewSet, basename='internship-periods')
 
 # Mentor ViewSets
 router.register(r'mentor/projects', MentorProjectsViewSet, basename='mentor-projects')

@@ -2,13 +2,29 @@ import csv
 import io
 import re
 from datetime import datetime, date, timedelta
+from dateutil.relativedelta import relativedelta
 from django.contrib.auth.hashers import make_password
 from django.db import transaction
 from django.utils import timezone
 from .models import (
     User, UserRole, InternDepartment, InternshipProgram,
-    ImportHistory, InternStatusChoices
+    ImportHistory, InternStatusChoices,
+    InternshipStructure, InternshipPeriod, Project
 )
+
+CANONICAL_DEPARTMENTS = [
+    'HR Analytics',
+    'Data Analytics',
+    'Data Science',
+    'Financial Analytics',
+    'Healthcare Analytics',
+    'Other',
+]
+
+CANONICAL_SOURCES = [
+    'Direct DatGUC',
+    'BEAT',
+]
 
 MAX_IMPORT_FILE_SIZE = 10 * 1024 * 1024  # 10 MB
 ALLOWED_IMPORT_EXTENSIONS = {'csv', 'xlsx', 'xls'}
@@ -173,7 +189,12 @@ def generate_temporary_password(full_name, course_code):
 
 def ensure_default_departments_and_programs():
     default_depts = [
+        ('HR Analytics', 'HRA', 'Workforce Analytics, Talent Metrics, and HR Reporting', 'Sarah Connor'),
         ('Data Analytics', 'DATA', 'Business Intelligence, SQL, Python, and Statistical Modeling', 'David Miller'),
+        ('Data Science', 'DS', 'Machine Learning, Predictive Analytics, and Statistical Modeling', 'David Miller'),
+        ('Financial Analytics', 'FIN', 'Portfolio Risk, Quantitative Finance, and Monte Carlo Modeling', 'David Miller'),
+        ('Healthcare Analytics', 'HLTH', 'Clinical Outcomes, Patient Cohort Analysis, and Health BI', 'Sarah Connor'),
+        ('Other', 'OTH', 'Cross-functional & General Analytics Track', 'System Administrator'),
         ('Software Engineering', 'SWE', 'Full-Stack Web, API Architecture, and Microservices', 'David Miller'),
         ('Artificial Intelligence & ML', 'AIML', 'Deep Learning, NLP, Predictive Modeling, and MLOps', 'David Miller'),
         ('Cloud & DevOps', 'CLOUD', 'Cloud Infrastructure, CI/CD Pipelines, and Kubernetes', 'Sarah Connor'),
@@ -191,8 +212,30 @@ def ensure_default_departments_and_programs():
             obj.save(update_fields=['code'])
         dept_map[code] = obj
 
+    default_structures = [
+        ('Data Analytics', 'BEAT', 4, 4, 'Automated 4-Month BEAT Data Analytics Track (4 × 1-Month Periods)'),
+        ('Data Analytics', 'Direct DatGUC', 2, 2, 'Direct DatGUC Data Analytics Track (2 Months / 2 Projects)'),
+        ('HR Analytics', 'ALL', 2, 2, 'HR Analytics Standard Structure (2 Months / 2 Projects)'),
+        ('Data Science', 'ALL', 3, 3, 'Data Science Advanced Track (3 Months / 3 Projects)'),
+        ('Financial Analytics', 'ALL', 2, 2, 'Financial Analytics Track (2 Months / 2 Projects)'),
+        ('Healthcare Analytics', 'ALL', 2, 2, 'Healthcare Analytics Track (2 Months / 2 Projects)'),
+        ('Other', 'ALL', 1, 1, 'General Internship Structure (1 Month / 1 Project)'),
+    ]
+    for dept_name, src, months, num_proj, desc in default_structures:
+        InternshipStructure.objects.get_or_create(
+            department=dept_name,
+            source=src,
+            defaults={
+                'total_duration_months': months,
+                'total_duration': f"{months} {'Month' if months == 1 else 'Months'}",
+                'number_of_projects': num_proj,
+                'description': desc,
+                'is_active': True,
+            }
+        )
+
     default_programs = [
-        ('Data Analytics Internship Program', 'PROG-DA', 'DATA', 12, 'Comprehensive data analytics and BI cohort', ['Python', 'SQL', 'Power BI', 'Tableau', 'Excel']),
+        ('Data Analytics Internship Program', 'PROG-DA', 'DATA', 16, 'Comprehensive 4-month data analytics and BI cohort', ['Python', 'SQL', 'Power BI', 'Tableau', 'Excel']),
         ('Full-Stack Software Engineering Cohort', 'PROG-SWE', 'SWE', 12, 'Production web application engineering', ['React', 'Next.js', 'Python', 'Django', 'PostgreSQL']),
         ('Applied AI & Machine Learning Track', 'PROG-AI', 'AIML', 16, 'Predictive modeling and generative AI engineering', ['Python', 'Scikit-Learn', 'PyTorch', 'SQL']),
         ('Cloud Infrastructure & DevOps Bootcamp', 'PROG-CLD', 'CLOUD', 8, 'Containerization and cloud deployment automation', ['Docker', 'GitHub Actions', 'Linux', 'PostgreSQL']),
@@ -211,6 +254,157 @@ def ensure_default_departments_and_programs():
                 'is_active': True,
             }
         )
+
+
+def calculate_calendar_month_periods(start_date_obj, num_periods=4):
+    """
+    Calculate consecutive 1-calendar-month periods starting from start_date_obj.
+    Handles February, leap years, and month-end dates accurately with zero overlaps or missing days.
+    Example (start_date = 2027-01-01, num_periods = 4):
+      Period 1: 2027-01-01 -> 2027-01-31
+      Period 2: 2027-02-01 -> 2027-02-28
+      Period 3: 2027-03-01 -> 2027-03-31
+      Period 4: 2027-04-01 -> 2027-04-30
+    """
+    if not start_date_obj:
+        start_date_obj = timezone.now().date()
+    elif isinstance(start_date_obj, str):
+        start_date_obj = parse_flexible_date(start_date_obj) or timezone.now().date()
+    elif isinstance(start_date_obj, datetime):
+        start_date_obj = start_date_obj.date()
+
+    periods = []
+    for idx in range(1, int(num_periods) + 1):
+        p_start = start_date_obj + relativedelta(months=idx - 1)
+        p_end = start_date_obj + relativedelta(months=idx) - timedelta(days=1)
+        periods.append({
+            'period_number': idx,
+            'period_title': f"Internship {idx}",
+            'start_date': p_start,
+            'end_date': p_end,
+            'duration': '1 Month',
+            'status': 'Not Started',
+        })
+    return periods
+
+
+def is_special_beat_data_analytics(department, source):
+    return (
+        str(department or '').strip().lower() == 'data analytics'
+        and str(source or '').strip().upper() == 'BEAT'
+    )
+
+
+def allocate_internship_periods_for_intern(intern, regenerate=False):
+    """
+    Automatically allocate independent InternshipPeriod database records for an intern.
+    - IF Department == 'Data Analytics' AND Source == 'BEAT':
+      Enforces Total Duration = 4 Months and generates 4 separate 1-Month InternshipPeriod records.
+    - For other combinations:
+      Uses configured InternshipStructure if available, or 1 period if unconfigured.
+    """
+    if intern.role != UserRole.INTERN:
+        return []
+
+    ensure_default_departments_and_programs()
+    dept = (intern.department or 'Data Analytics').strip()
+    src = (intern.source or 'Direct DatGUC').strip()
+    start_dt = intern.start_date or intern.joining_date or timezone.now().date()
+    if isinstance(start_dt, str):
+        start_dt = parse_flexible_date(start_dt) or timezone.now().date()
+
+    structure = (
+        InternshipStructure.objects.filter(department__iexact=dept, source__iexact=src).first()
+        or InternshipStructure.objects.filter(department__iexact=dept, source__iexact='ALL').first()
+    )
+
+    if is_special_beat_data_analytics(dept, src):
+        num_periods = 4
+        total_duration_str = '4 Months'
+    elif structure:
+        num_periods = max(1, structure.number_of_projects or structure.total_duration_months or 1)
+        total_duration_str = structure.total_duration or f"{structure.total_duration_months} Months"
+    else:
+        num_periods = 1
+        total_duration_str = intern.duration or intern.internship_duration or '1 Month'
+
+    period_Boundaries = calculate_calendar_month_periods(start_dt, num_periods=num_periods)
+
+    # Fetch department-matching projects so we can optionally suggest or link if needed
+    dept_projects = list(Project.objects.filter(department__iexact=dept).order_by('id'))
+
+    created_or_existing = []
+    with transaction.atomic():
+        if regenerate:
+            InternshipPeriod.objects.filter(intern=intern).delete()
+
+        existing_periods = {
+            p.period_number: p
+            for p in InternshipPeriod.objects.filter(intern=intern)
+        }
+
+        for pb in period_Boundaries:
+            p_num = pb['period_number']
+            if p_num in existing_periods:
+                p_obj = existing_periods[p_num]
+                # Keep dates and metadata aligned if not yet started
+                if p_obj.status == 'Not Started':
+                    p_obj.department = dept
+                    p_obj.source = src
+                    p_obj.start_date = pb['start_date']
+                    p_obj.end_date = pb['end_date']
+                    p_obj.duration = '1 Month'
+                    if not p_obj.assigned_mentor and intern.assigned_mentor:
+                        p_obj.assigned_mentor = intern.assigned_mentor
+                    p_obj.save()
+                created_or_existing.append(p_obj)
+            else:
+                default_proj = dept_projects[p_num - 1] if (p_num - 1) < len(dept_projects) else None
+                p_obj = InternshipPeriod.objects.create(
+                    intern=intern,
+                    structure=structure,
+                    department=dept,
+                    source=src,
+                    period_number=p_num,
+                    period_title=pb['period_title'],
+                    start_date=pb['start_date'],
+                    end_date=pb['end_date'],
+                    duration='1 Month',
+                    assigned_project=default_proj,
+                    assigned_mentor=intern.assigned_mentor,
+                    status='Not Started',
+                )
+                created_or_existing.append(p_obj)
+
+        # Remove any surplus periods if regenerate or structure changed for non-completed periods
+        if is_special_beat_data_analytics(dept, src):
+            InternshipPeriod.objects.filter(intern=intern, period_number__gt=4).delete()
+
+        # Sync intern's start_date, end_date, and duration
+        overall_start = period_Boundaries[0]['start_date']
+        overall_end = period_Boundaries[-1]['end_date']
+        is_beat_da = is_special_beat_data_analytics(dept, src)
+        final_start = overall_start if is_beat_da else (intern.start_date or overall_start)
+        final_end = overall_end if is_beat_da else (intern.end_date or overall_end)
+        final_duration = (
+            '4 Months'
+            if is_beat_da
+            else (intern.internship_duration or intern.duration or total_duration_str)
+        )
+        User.objects.filter(pk=intern.pk).update(
+            start_date=final_start,
+            joining_date=final_start,
+            end_date=final_end,
+            duration=final_duration,
+            internship_duration=final_duration,
+        )
+        intern.start_date = final_start
+        intern.joining_date = final_start
+        intern.end_date = final_end
+        intern.duration = final_duration
+        intern.internship_duration = final_duration
+
+    return created_or_existing
 
 
 def sanitize_spreadsheet_cell(val):
@@ -874,6 +1068,7 @@ def execute_import_confirm(
                     password=row_hashed_pwd,
                 )
                 new_intern.save()
+                allocate_internship_periods_for_intern(new_intern)
                 successful_count += 1
 
     import_status = 'COMPLETED'

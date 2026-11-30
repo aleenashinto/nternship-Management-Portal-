@@ -52,10 +52,20 @@ const InternDashboard = () => {
                 Intern
               </span>
             </div>
-            <p className="text-xs text-gray-500 mt-1 flex items-center space-x-2">
+            <p className="text-xs text-slate-600 mt-1 flex flex-wrap items-center gap-2">
               <span>{user?.email}</span>
               <span>•</span>
-              <span>{user?.education_qualification || 'Degree in progress'}</span>
+              <span className="font-semibold text-slate-800">
+                Department: {user?.department || 'Data Analytics'}
+              </span>
+              <span>•</span>
+              <span className="font-semibold text-blue-700">
+                Source: {user?.source || 'BEAT'}
+              </span>
+              <span>•</span>
+              <span className="font-semibold text-emerald-700">
+                Duration: {user?.duration || user?.internship_duration || '4 Months'}
+              </span>
             </p>
             {user?.address && (
               <p className="text-xs text-gray-400 mt-0.5">{user?.address}</p>

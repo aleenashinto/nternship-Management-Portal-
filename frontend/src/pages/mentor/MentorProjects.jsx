@@ -1,17 +1,20 @@
 import React, { useState, useEffect } from 'react';
 import api from '../../api/client';
 import Modal from '../../components/Modal';
+import { CANONICAL_DEPARTMENTS } from '../../utils/internSpreadsheet';
 import {
   FolderKanban, Plus, Edit, FileText, Database, Code2,
-  Paperclip, ExternalLink, Check, Search, Download
+  Paperclip, ExternalLink, Check, Search, Download, Clock
 } from 'lucide-react';
 
 const AVAILABLE_TOOLS = ['Excel', 'SQL', 'Power BI', 'Tableau', 'Python', 'Other'];
+const DURATION_OPTIONS = ['1 Month', '2 Months', '3 Months', '4 Months', '2 Weeks'];
 
 const MentorProjects = () => {
   const [projects, setProjects] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
+  const [deptFilter, setDeptFilter] = useState('ALL');
 
   // Modal State (Create / Edit)
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -19,6 +22,9 @@ const MentorProjects = () => {
 
   const [form, setForm] = useState({
     title: '',
+    department: 'Data Analytics',
+    project_duration: '1 Month',
+    duration_months: 1,
     tools_used: [],
     instructions: '',
     data_source_type: 'DATABASE',
@@ -47,6 +53,9 @@ const MentorProjects = () => {
     setEditingProject(null);
     setForm({
       title: '',
+      department: 'Data Analytics',
+      project_duration: '1 Month',
+      duration_months: 1,
       tools_used: ['Python', 'SQL'],
       instructions: '',
       data_source_type: 'DATABASE',
@@ -61,6 +70,9 @@ const MentorProjects = () => {
     setEditingProject(proj);
     setForm({
       title: proj.title,
+      department: proj.department || 'Data Analytics',
+      project_duration: proj.project_duration || '1 Month',
+      duration_months: proj.duration_months || 1,
       tools_used: proj.tools_used || [],
       instructions: proj.instructions,
       data_source_type: proj.data_source_type,
@@ -87,6 +99,9 @@ const MentorProjects = () => {
     try {
       const formData = new FormData();
       formData.append('title', form.title);
+      formData.append('department', form.department || 'Data Analytics');
+      formData.append('project_duration', form.project_duration || '1 Month');
+      formData.append('duration_months', String(parseInt(form.project_duration, 10) || 1));
       formData.append('instructions', form.instructions);
       formData.append('data_source_type', form.data_source_type);
       formData.append('data_source_description', form.data_source_description);
@@ -116,41 +131,122 @@ const MentorProjects = () => {
     }
   };
 
-  const filtered = projects.filter(p =>
-    (p.title || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-    (p.instructions || '').toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const filtered = projects.filter(p => {
+    if (deptFilter !== 'ALL' && (p.department || 'Data Analytics').toLowerCase() !== deptFilter.toLowerCase()) {
+      return false;
+    }
+    return (
+      (p.title || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (p.department || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (p.instructions || '').toLowerCase().includes(searchTerm.toLowerCase())
+    );
+  });
 
   return (
     <div className="space-y-6">
       {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-white p-6 rounded-2xl border border-gray-100 shadow-xs">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
         <div>
-          <h1 className="text-xl font-bold text-gray-900">Project Guidelines & Dataset Repository</h1>
-          <p className="text-xs text-gray-500 mt-1">
-            Create reusable project templates, define required tools (Excel, SQL, Power BI, Python, etc.), and attach PDF instructions.
+          <span className="px-2.5 py-0.5 text-xs font-bold uppercase tracking-wider rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
+            Phase 5 • Project Duration & Repository
+          </span>
+          <h1 className="text-xl font-bold text-slate-900 mt-1">Project Guidelines, Duration & Dataset Repository</h1>
+          <p className="text-sm text-slate-600 mt-0.5">
+            Create reusable project templates with dedicated Project Duration, department classification, required tools, and datasets.
           </p>
         </div>
         <button
           onClick={openCreateModal}
-          className="inline-flex items-center space-x-2 px-4 py-2.5 rounded-xl text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-700 transition-colors shadow-sm shadow-emerald-500/20"
+          className="inline-flex items-center space-x-2 px-4 py-2.5 rounded-xl text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 transition-colors shadow-sm"
         >
           <Plus className="w-4 h-4" />
           <span>Create New Project</span>
         </button>
       </div>
 
-      {/* Search */}
-      <div className="bg-white p-4 rounded-2xl border border-gray-100 shadow-xs flex items-center space-x-3">
-        <Search className="w-4 h-4 text-gray-400 ml-2" />
-        <input
-          type="text"
-          placeholder="Search by project title, requirements, or tools..."
-          value={searchTerm}
-          onChange={e => setSearchTerm(e.target.value)}
-          className="w-full text-sm outline-none bg-transparent"
-        />
+      {/* Search & Department Filter */}
+      <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row items-center gap-3">
+        <div className="flex-1 w-full flex items-center space-x-2 px-3.5 py-2 rounded-xl border border-slate-300 bg-slate-50">
+          <Search className="w-4 h-4 text-slate-500" />
+          <input
+            type="text"
+            placeholder="Search by project name, department, requirements, or tools..."
+            value={searchTerm}
+            onChange={e => setSearchTerm(e.target.value)}
+            className="w-full text-xs text-slate-900 outline-none bg-transparent"
+          />
+        </div>
+        <select
+          value={deptFilter}
+          onChange={e => setDeptFilter(e.target.value)}
+          className="w-full sm:w-56 px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-800 bg-white"
+        >
+          <option value="ALL">All Departments</option>
+          {CANONICAL_DEPARTMENTS.map(d => (
+            <option key={d} value={d}>{d}</option>
+          ))}
+        </select>
       </div>
+
+      {/* Phase 5 Summary Table: Project Name | Department | Project Duration | Tools | Actions */}
+      {!loading && filtered.length > 0 && (
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+          <div className="px-6 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+            <h2 className="text-sm font-bold text-slate-900">Project Duration Directory Table</h2>
+            <span className="text-xs font-semibold text-slate-600">{filtered.length} Projects</span>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-100 text-slate-700 font-bold uppercase tracking-wider border-b border-slate-200">
+                <tr>
+                  <th className="px-6 py-3.5">Project Name</th>
+                  <th className="px-6 py-3.5">Department</th>
+                  <th className="px-6 py-3.5">Project Duration</th>
+                  <th className="px-6 py-3.5">Tools Used</th>
+                  <th className="px-6 py-3.5 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200">
+                {filtered.map((proj) => (
+                  <tr key={proj.id} className="hover:bg-slate-50 transition-colors">
+                    <td className="px-6 py-4 font-bold text-slate-900">{proj.title}</td>
+                    <td className="px-6 py-4">
+                      <span className="px-2.5 py-1 rounded-md font-bold bg-slate-100 text-slate-800 border border-slate-300">
+                        {proj.department || 'Data Analytics'}
+                      </span>
+                    </td>
+                    <td className="px-6 py-4">
+                      <span className="inline-flex items-center space-x-1 px-2.5 py-1 rounded-md font-bold bg-blue-50 text-blue-800 border border-blue-200">
+                        <Clock className="w-3.5 h-3.5" />
+                        <span>{proj.project_duration || '1 Month'}</span>
+                      </span>
+                    </td>
+                    <td className="px-6 py-4">
+                      <div className="flex flex-wrap gap-1">
+                        {(proj.tools_used || []).map((t, i) => (
+                          <span key={i} className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 font-semibold border border-emerald-200">
+                            {t}
+                          </span>
+                        ))}
+                      </div>
+                    </td>
+                    <td className="px-6 py-4 text-right">
+                      <button
+                        type="button"
+                        onClick={() => openEditModal(proj)}
+                        className="px-3 py-1.5 rounded-lg font-bold bg-blue-50 hover:bg-blue-100 text-blue-800 inline-flex items-center space-x-1"
+                      >
+                        <Edit className="w-3.5 h-3.5" />
+                        <span>Edit</span>
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
 
       {/* Projects Grid */}
       {loading ? (
@@ -180,8 +276,14 @@ const MentorProjects = () => {
                   </button>
                 </div>
 
-                {/* Tools Used Badges */}
+                {/* Tools & Duration Badges */}
                 <div className="flex flex-wrap gap-1.5 mt-3">
+                  <span className="px-2.5 py-0.5 rounded-md text-xs font-bold bg-blue-50 text-blue-800 border border-blue-200">
+                    Duration: {proj.project_duration || '1 Month'}
+                  </span>
+                  <span className="px-2.5 py-0.5 rounded-md text-xs font-bold bg-slate-100 text-slate-800 border border-slate-300">
+                    {proj.department || 'Data Analytics'}
+                  </span>
                   {(proj.tools_used || []).map((tool, idx) => (
                     <span
                       key={idx}
@@ -259,15 +361,43 @@ const MentorProjects = () => {
       >
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-gray-700 mb-1">Project Title *</label>
+            <label className="block text-xs font-bold text-slate-800 mb-1">Project Title *</label>
             <input
               type="text"
               required
               value={form.title}
               onChange={e => setForm({ ...form, title: e.target.value })}
-              className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm"
-              placeholder="e.g. Financial Portfolio Risk & Monte Carlo Stress Testing"
+              className="w-full px-3 py-2.5 border border-slate-300 rounded-xl text-sm text-slate-900"
+              placeholder="e.g. Sales Dashboard & Executive KPI Analytics"
             />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label className="block text-xs font-bold text-slate-800 mb-1">Department *</label>
+              <select
+                value={form.department}
+                onChange={e => setForm({ ...form, department: e.target.value })}
+                className="w-full px-3 py-2.5 border border-slate-300 rounded-xl text-sm font-semibold text-slate-900 bg-white"
+              >
+                {CANONICAL_DEPARTMENTS.map(d => (
+                  <option key={d} value={d}>{d}</option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-800 mb-1">Project Duration *</label>
+              <select
+                value={form.project_duration}
+                onChange={e => setForm({ ...form, project_duration: e.target.value })}
+                className="w-full px-3 py-2.5 border border-slate-300 rounded-xl text-sm font-semibold text-slate-900 bg-white"
+              >
+                {DURATION_OPTIONS.map(dur => (
+                  <option key={dur} value={dur}>{dur}</option>
+                ))}
+              </select>
+            </div>
           </div>
 
           {/* Multiple Tools Selection (Section 3.3 requirement) */}

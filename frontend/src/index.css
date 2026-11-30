@@ -43,8 +43,8 @@
   --color-background: #F8FAFC;
   --color-surface: #FFFFFF;
   --color-text: #0F172A;
-  --color-secondary-text: #475569;
-  --color-border: #E2E8F0;
+  --color-secondary-text: #334155;
+  --color-border: #CBD5E1;
   --color-sidebar: #FFFFFF;
   --color-header: #FFFFFF;
   --color-button: #2563EB;
@@ -63,8 +63,44 @@
   font-family: var(--font-body), 'Sora', Inter, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   font-size: var(--base-font-size);
   font-weight: var(--body-weight);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   color: var(--color-text);
   background-color: var(--color-background);
+}
+
+/* Phase 8: High-contrast readability enhancements for light & dark mode */
+html:not(.dark-theme) .text-gray-400,
+html:not(.dark-theme) .text-slate-400 {
+  color: #475569 !important;
+}
+
+html:not(.dark-theme) .text-gray-500,
+html:not(.dark-theme) .text-slate-500 {
+  color: #334155 !important;
+}
+
+html:not(.dark-theme) .text-gray-600,
+html:not(.dark-theme) .text-slate-600 {
+  color: #1e293b !important;
+}
+
+table thead th {
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #1e293b;
+}
+
+label {
+  color: #1e293b;
+  letter-spacing: 0.01em;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: #64748b !important;
+  opacity: 1;
 }
 
 body {

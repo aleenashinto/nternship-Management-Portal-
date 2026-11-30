@@ -13,14 +13,16 @@ from .models import (
     User, UserRole, Project, ProjectAssignment, ProjectAssignmentStatus,
     ExtensionRequest, PresentationSchedule, Certificate, Notification,
     WebsiteBranding, WebsiteTheme, InternDepartment, InternshipProgram,
-    ImportHistory, InternStatusChoices
+    ImportHistory, InternStatusChoices,
+    StaffAttendance, InternshipStructure, InternshipPeriod
 )
 from .serializers import (
     UserSerializer, MentorCreateSerializer, InternCreateSerializer,
     ProjectSerializer, ProjectAssignmentSerializer, ExtensionRequestSerializer,
     PresentationScheduleSerializer, CertificateSerializer, NotificationSerializer,
     WebsiteBrandingSerializer, WebsiteThemeSerializer,
-    InternDepartmentSerializer, InternshipProgramSerializer, ImportHistorySerializer
+    InternDepartmentSerializer, InternshipProgramSerializer, ImportHistorySerializer,
+    StaffAttendanceSerializer, InternshipStructureSerializer, InternshipPeriodSerializer
 )
 from rest_framework_simplejwt.tokens import RefreshToken
 from django.core.cache import cache
@@ -29,7 +31,8 @@ from .intern_import_service import (
     SYSTEM_FIELDS, ensure_default_departments_and_programs,
     auto_detect_column_mapping, parse_uploaded_table_file,
     validate_import_rows, execute_import_confirm, sanitize_spreadsheet_cell,
-    generate_unique_intern_username, generate_temporary_password
+    generate_unique_intern_username, generate_temporary_password,
+    allocate_internship_periods_for_intern, is_special_beat_data_analytics
 )
 
 
@@ -42,6 +45,10 @@ class IsHR(permissions.BasePermission):
 class IsMentor(permissions.BasePermission):
     def has_permission(self, request, view):
         return request.user.is_authenticated and request.user.role in [UserRole.MENTOR, UserRole.ADMIN]
+
+class IsHROrMentor(permissions.BasePermission):
+    def has_permission(self, request, view):
+        return request.user.is_authenticated and request.user.role in [UserRole.HR, UserRole.MENTOR, UserRole.ADMIN]
 
 class IsIntern(permissions.BasePermission):
     def has_permission(self, request, view):
@@ -260,6 +267,7 @@ class HRInternViewSet(viewsets.ModelViewSet):
         ).order_by('-id')
         search = (self.request.query_params.get('search') or '').strip()
         dept = (self.request.query_params.get('department') or '').strip()
+        source_param = (self.request.query_params.get('source') or '').strip()
         course_param = (self.request.query_params.get('course') or '').strip()
         batch_param = (self.request.query_params.get('batch') or '').strip()
         status_param = (self.request.query_params.get('status') or '').strip()
@@ -278,6 +286,8 @@ class HRInternViewSet(viewsets.ModelViewSet):
                 | Q(course_name__icontains=search)
                 | Q(course_code__icontains=search)
                 | Q(batch__icontains=search)
+                | Q(department__icontains=search)
+                | Q(source__icontains=search)
                 | Q(internship_role__icontains=search)
             )
         if dept:
@@ -285,6 +295,8 @@ class HRInternViewSet(viewsets.ModelViewSet):
                 qs = qs.filter(department_ref_id=int(dept))
             else:
                 qs = qs.filter(Q(department_ref__name__iexact=dept) | Q(department__iexact=dept))
+        if source_param:
+            qs = qs.filter(source__iexact=source_param)
         if course_param:
             qs = qs.filter(
                 Q(course__icontains=course_param)
@@ -543,14 +555,18 @@ class MentorDashboardView(APIView):
 
 
 class MentorProjectsViewSet(viewsets.ModelViewSet):
-    permission_classes = [IsMentor]
+    permission_classes = [IsHROrMentor]
     serializer_class = ProjectSerializer
     parser_classes = [MultiPartParser, FormParser, JSONParser]
 
     def get_queryset(self):
-        if self.request.user.role == UserRole.ADMIN:
-            return Project.objects.all().order_by('-created_at')
-        return Project.objects.filter(created_by=self.request.user).order_by('-created_at')
+        qs = Project.objects.all().order_by('-created_at')
+        if self.request.user.role == UserRole.MENTOR:
+            qs = Project.objects.filter(Q(created_by=self.request.user) | Q(created_by__role__in=[UserRole.HR, UserRole.ADMIN])).order_by('-created_at')
+        dept = (self.request.query_params.get('department') or '').strip()
+        if dept:
+            qs = qs.filter(department__iexact=dept)
+        return qs
 
     def perform_create(self, serializer):
         serializer.save(created_by=self.request.user)
@@ -1380,4 +1396,392 @@ class HRInternExportView(APIView):
         response = HttpResponse(str_buf.getvalue(), content_type='text/csv; charset=utf-8')
         response['Content-Disposition'] = 'attachment; filename="interns_export.csv"'
         return response
+
+
+# --- Phase 2: Staff Punch-In & Punch-Out Attendance System ---
+
+class StaffAttendanceViewSet(viewsets.ModelViewSet):
+    permission_classes = [permissions.IsAuthenticated]
+    serializer_class = StaffAttendanceSerializer
+
+    def perform_content_negotiation(self, request, force=False):
+        if request.path.rstrip('/').endswith('/export'):
+            return (self.get_renderers()[0], '*/*')
+        return super().perform_content_negotiation(request, force=force)
+
+    def get_queryset(self):
+        user = self.request.user
+        if user.role in [UserRole.ADMIN, UserRole.HR]:
+            qs = StaffAttendance.objects.select_related('user').all()
+        else:
+            qs = StaffAttendance.objects.select_related('user').filter(user=user)
+
+        date_param = (self.request.query_params.get('date') or '').strip()
+        month_param = (self.request.query_params.get('month') or '').strip()
+        employee_param = (self.request.query_params.get('employee') or '').strip()
+        role_param = (self.request.query_params.get('role') or '').strip()
+        status_param = (self.request.query_params.get('status') or '').strip()
+
+        if date_param:
+            qs = qs.filter(date=date_param)
+        if month_param and '-' in month_param:
+            parts = month_param.split('-')
+            if len(parts) == 2 and parts[0].isdigit() and parts[1].isdigit():
+                qs = qs.filter(date__year=int(parts[0]), date__month=int(parts[1]))
+        if employee_param:
+            if employee_param.isdigit():
+                qs = qs.filter(user_id=int(employee_param))
+            else:
+                qs = qs.filter(
+                    Q(employee_name__icontains=employee_param)
+                    | Q(employee_code__icontains=employee_param)
+                    | Q(user__username__icontains=employee_param)
+                )
+        if role_param:
+            qs = qs.filter(role__iexact=role_param)
+        if status_param:
+            qs = qs.filter(status__iexact=status_param)
+        return qs.order_by('-date', '-punch_in_time')
+
+    def list(self, request, *args, **kwargs):
+        queryset = self.filter_queryset(self.get_queryset())
+        serializer = self.get_serializer(queryset, many=True)
+        now = timezone.now()
+        today = timezone.localdate(now) if timezone.is_aware(now) else now.date()
+        present_today = queryset.filter(date=today).count()
+        return Response({
+            'records': serializer.data,
+            'results': serializer.data,
+            'summary': {
+                'total_records': len(serializer.data),
+                'present_today': present_today,
+            },
+        })
+
+    @action(detail=False, methods=['post'], url_path='punch-in')
+    def punch_in(self, request):
+        user = request.user
+        now = timezone.now()
+        today = timezone.localdate(now) if timezone.is_aware(now) else now.date()
+
+        # Prevent multiple active punch-in sessions or duplicate same-day punch-in
+        active_session = StaffAttendance.objects.filter(
+            user=user,
+            punch_out_time__isnull=True
+        ).first()
+        if active_session:
+            return Response(
+                {'detail': 'You already have an active punch-in session. Please punch out first.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        existing_today = StaffAttendance.objects.filter(user=user, date=today).first()
+        if existing_today:
+            return Response(
+                {'detail': 'You have already completed your attendance punch-in for today.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        notes = (request.data.get('notes') or '').strip()
+        record = StaffAttendance.objects.create(
+            user=user,
+            role=user.role,
+            date=today,
+            punch_in_time=now,
+            status=StaffAttendance.AttendanceStatus.PRESENT,
+            notes=notes,
+        )
+        return Response(StaffAttendanceSerializer(record).data, status=status.HTTP_201_CREATED)
+
+    @action(detail=False, methods=['post'], url_path='punch-out')
+    def punch_out(self, request):
+        user = request.user
+        now = timezone.now()
+
+        active_session = StaffAttendance.objects.filter(
+            user=user,
+            punch_out_time__isnull=True
+        ).order_by('-punch_in_time').first()
+
+        if not active_session:
+            return Response(
+                {'detail': 'Cannot punch out without an active punch-in session.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        active_session.punch_out_time = now
+        if request.data.get('notes'):
+            active_session.notes = (request.data.get('notes') or '').strip()
+        active_session.save()
+        return Response(StaffAttendanceSerializer(active_session).data, status=status.HTTP_200_OK)
+
+    @action(detail=False, methods=['get'], url_path='today')
+    def today_status(self, request):
+        user = request.user
+        now = timezone.now()
+        today = timezone.localdate(now) if timezone.is_aware(now) else now.date()
+
+        active_session = StaffAttendance.objects.filter(
+            user=user,
+            punch_out_time__isnull=True
+        ).order_by('-punch_in_time').first()
+        today_record = StaffAttendance.objects.filter(user=user, date=today).first()
+        my_records = StaffAttendance.objects.filter(user=user)
+        total_hours = sum(float(r.total_working_hours or 0) for r in my_records)
+
+        payload = {
+            'today_date': today.isoformat(),
+            'is_punched_in': active_session is not None,
+            'has_completed_today': bool(today_record and today_record.punch_out_time is not None),
+            'active_session': StaffAttendanceSerializer(active_session).data if active_session else None,
+            'today_record': StaffAttendanceSerializer(today_record).data if today_record else None,
+            'my_total_hours': round(total_hours, 2),
+            'my_days_present': my_records.count(),
+        }
+
+        if user.role in [UserRole.ADMIN, UserRole.HR]:
+            today_all = StaffAttendance.objects.filter(date=today).select_related('user')
+            punched_in_ids = set(today_all.values_list('user_id', flat=True))
+            active_unpunched_out = today_all.filter(punch_out_time__isnull=True)
+            all_staff = User.objects.filter(is_active=True).exclude(intern_status__in=['Inactive', 'Terminated'])
+            not_punched_in = [
+                {
+                    'id': u.id,
+                    'name': f"{u.first_name} {u.last_name}".strip() or u.username,
+                    'role': u.role,
+                    'email': u.email,
+                }
+                for u in all_staff if u.id not in punched_in_ids
+            ]
+            not_punched_out = [
+                {
+                    'id': r.user_id,
+                    'name': r.employee_name,
+                    'role': r.role,
+                    'punch_in_time': r.punch_in_time.isoformat(),
+                }
+                for r in active_unpunched_out
+            ]
+            payload['admin_summary'] = {
+                'total_present_today': today_all.count(),
+                'currently_punched_in': active_unpunched_out.count(),
+                'completed_shift_today': today_all.filter(punch_out_time__isnull=False).count(),
+                'not_punched_in_count': len(not_punched_in),
+                'not_punched_in_staff': not_punched_in[:50],
+                'not_punched_out_staff': not_punched_out[:50],
+            }
+
+        return Response(payload)
+
+    @action(detail=False, methods=['get'], url_path='export', permission_classes=[IsHR])
+    def export_attendance(self, request):
+        export_format = (request.query_params.get('format') or request.query_params.get('export_format') or 'csv').lower()
+        qs = self.get_queryset()
+        headers = [
+            'Employee ID', 'Employee Name', 'Role', 'Date',
+            'Punch-In Time', 'Punch-Out Time', 'Total Working Hours', 'Status'
+        ]
+        rows_data = []
+        for r in qs:
+            rows_data.append([
+                sanitize_spreadsheet_cell(r.employee_code),
+                sanitize_spreadsheet_cell(r.employee_name),
+                sanitize_spreadsheet_cell(r.role),
+                sanitize_spreadsheet_cell(r.date.isoformat() if r.date else ''),
+                sanitize_spreadsheet_cell(r.punch_in_time.strftime('%Y-%m-%d %H:%M:%S') if r.punch_in_time else ''),
+                sanitize_spreadsheet_cell(r.punch_out_time.strftime('%Y-%m-%d %H:%M:%S') if r.punch_out_time else 'Active'),
+                sanitize_spreadsheet_cell(f"{r.total_working_hours} hrs ({r.working_hours_display})"),
+                sanitize_spreadsheet_cell(r.status),
+            ])
+
+        if export_format in ('xlsx', 'excel'):
+            import io as _io
+            import openpyxl
+            wb = openpyxl.Workbook()
+            ws = wb.active
+            ws.title = 'Attendance'
+            ws.append(headers)
+            for row in rows_data:
+                ws.append(row)
+            buf = _io.BytesIO()
+            wb.save(buf)
+            buf.seek(0)
+            response = HttpResponse(
+                buf.getvalue(),
+                content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+            )
+            response['Content-Disposition'] = 'attachment; filename="staff_attendance_report.xlsx"'
+            return response
+
+        import csv as _csv
+        import io as _io
+        str_buf = _io.StringIO()
+        writer = _csv.writer(str_buf)
+        writer.writerow(headers)
+        for row in rows_data:
+            writer.writerow(row)
+        response = HttpResponse(str_buf.getvalue(), content_type='text/csv; charset=utf-8')
+        response['Content-Disposition'] = 'attachment; filename="staff_attendance_report.csv"'
+        return response
+
+
+# --- Phase 4: Internship Structure Management ---
+
+class InternshipStructureViewSet(viewsets.ModelViewSet):
+    serializer_class = InternshipStructureSerializer
+
+    def get_permissions(self):
+        if self.action in ['list', 'retrieve']:
+            return [permissions.IsAuthenticated()]
+        return [IsHR()]
+
+    def get_queryset(self):
+        ensure_default_departments_and_programs()
+        qs = InternshipStructure.objects.all().order_by('department', 'source')
+        dept = (self.request.query_params.get('department') or '').strip()
+        search = (self.request.query_params.get('search') or '').strip()
+        if dept and dept.upper() != 'ALL':
+            qs = qs.filter(department__iexact=dept)
+        if search:
+            qs = qs.filter(
+                Q(department__icontains=search)
+                | Q(source__icontains=search)
+                | Q(description__icontains=search)
+            )
+        return qs
+
+    def destroy(self, request, *args, **kwargs):
+        instance = self.get_object()
+        active_refs = InternshipPeriod.objects.filter(
+            structure=instance
+        ).exclude(status='Completed').exists()
+        if active_refs:
+            return Response(
+                {'detail': 'Cannot delete this internship structure while it is referenced by active internship periods.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        return super().destroy(request, *args, **kwargs)
+
+
+# --- Phase 7: Automated Internship Period Allocation & Management ---
+
+class InternshipPeriodViewSet(viewsets.ModelViewSet):
+    permission_classes = [permissions.IsAuthenticated]
+    serializer_class = InternshipPeriodSerializer
+
+    def get_queryset(self):
+        ensure_default_departments_and_programs()
+        user = self.request.user
+        # Ensure all existing interns have their periods allocated
+        for intern_obj in User.objects.filter(role=UserRole.INTERN):
+            if not intern_obj.internship_periods.exists():
+                allocate_internship_periods_for_intern(intern_obj)
+
+        qs = InternshipPeriod.objects.select_related(
+            'intern', 'assigned_project', 'assigned_mentor', 'structure', 'override_by'
+        ).all()
+
+        if user.role == UserRole.INTERN:
+            qs = qs.filter(intern=user)
+        elif user.role == UserRole.MENTOR:
+            qs = qs.filter(Q(assigned_mentor=user) | Q(intern__assigned_mentor=user))
+
+        intern_param = (self.request.query_params.get('intern') or '').strip()
+        dept_param = (self.request.query_params.get('department') or '').strip()
+        source_param = (self.request.query_params.get('source') or '').strip()
+        status_param = (self.request.query_params.get('status') or '').strip()
+
+        if intern_param and intern_param.isdigit():
+            qs = qs.filter(intern_id=int(intern_param))
+        if dept_param and dept_param.upper() != 'ALL':
+            qs = qs.filter(department__iexact=dept_param)
+        if source_param and source_param.upper() != 'ALL':
+            qs = qs.filter(source__iexact=source_param)
+        if status_param and status_param.upper() != 'ALL':
+            qs = qs.filter(status__iexact=status_param)
+
+        return qs.order_by('intern_id', 'period_number')
+
+    def update(self, request, *args, **kwargs):
+        period = self.get_object()
+        user = request.user
+
+        if user.role == UserRole.INTERN:
+            return Response(
+                {'detail': 'Interns cannot directly modify period allocation records.'},
+                status=status.HTTP_403_FORBIDDEN
+            )
+
+        next_status = (request.data.get('status') or period.status).strip()
+        admin_override = bool(request.data.get('admin_override', False))
+        override_reason = (request.data.get('override_reason') or '').strip()
+
+        # Sequential Period Progression Guard (Phase 7.5):
+        # An intern cannot move to Period k > 1 (Ongoing, Under Review, Completed) until Period k-1 is Completed
+        if period.period_number > 1 and next_status in ['Ongoing', 'Under Review', 'Completed'] and next_status != period.status:
+            prev_period = InternshipPeriod.objects.filter(
+                intern=period.intern,
+                period_number=period.period_number - 1
+            ).first()
+            if prev_period and prev_period.status != 'Completed':
+                if not (user.role in [UserRole.ADMIN, UserRole.HR] and admin_override):
+                    return Response(
+                        {
+                            'detail': (
+                                f"Sequential Period Guard: {prev_period.period_title} must be Completed "
+                                f"before advancing {period.period_title} to '{next_status}'. "
+                                f"HR/Admin may authorize an override with a reason."
+                            )
+                        },
+                        status=status.HTTP_400_BAD_REQUEST
+                    )
+                period.override_by = user
+                period.override_reason = override_reason or 'Authorized HR/Admin sequential override'
+                period.save(update_fields=['override_by', 'override_reason'])
+
+        partial = kwargs.pop('partial', True)
+        serializer = self.get_serializer(period, data=request.data, partial=partial)
+        serializer.is_valid(raise_exception=True)
+        saved_period = serializer.save()
+
+        if saved_period.status == 'Completed':
+            updates = []
+            if not saved_period.completion_date:
+                saved_period.completion_date = timezone.now().date()
+                updates.append('completion_date')
+            if saved_period.progress_percentage < 100:
+                saved_period.progress_percentage = 100
+                updates.append('progress_percentage')
+            if updates:
+                saved_period.save(update_fields=updates)
+
+        return Response(InternshipPeriodSerializer(saved_period).data)
+
+    @action(detail=False, methods=['post'], url_path='allocate', permission_classes=[IsHR])
+    def allocate_for_intern(self, request):
+        intern_id = request.data.get('intern_id') or request.data.get('intern')
+        regenerate = bool(request.data.get('regenerate', False))
+        intern = get_object_or_404(User, id=intern_id, role=UserRole.INTERN)
+
+        if request.data.get('department'):
+            intern.department = request.data.get('department')
+        if request.data.get('source'):
+            intern.source = request.data.get('source')
+        if request.data.get('start_date'):
+            from .intern_import_service import parse_flexible_date
+            intern.start_date = parse_flexible_date(request.data.get('start_date'))
+            intern.joining_date = intern.start_date
+        intern.save()
+
+        periods = allocate_internship_periods_for_intern(intern, regenerate=regenerate)
+        return Response({
+            'intern_id': intern.id,
+            'intern_name': f"{intern.first_name} {intern.last_name}".strip() or intern.username,
+            'department': intern.department,
+            'source': intern.source,
+            'total_duration': intern.duration,
+            'periods_count': len(periods),
+            'periods': InternshipPeriodSerializer(periods, many=True).data,
+        })
+
 

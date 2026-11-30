@@ -9,6 +9,8 @@ import {
   generateUniqueInternUsername,
   generateTemporaryPassword,
   hashCredentialSync,
+  calculateCalendarMonthPeriods,
+  isSpecialBeatDataAnalytics,
 } from '../utils/internSpreadsheet';
 
 const INITIAL_USERS = {
@@ -73,12 +75,12 @@ const INITIAL_USERS = {
     department_name: 'Data Analytics',
     internship_role: 'Data Analytics Intern',
     start_date: '2026-06-01',
-    end_date: '2026-08-31',
-    duration: '13 weeks (91 days)',
-    internship_duration: '13 weeks (91 days)',
+    end_date: '2026-09-30',
+    duration: '4 Months',
+    internship_duration: '4 Months',
     address: '12 Ocean Drive, Cambridge, MA',
     education_qualification: 'M.S. in Data Analytics',
-    source: 'Campus Drive',
+    source: 'BEAT',
     assigned_mentor: 3,
     assigned_mentor_name: 'David Miller',
     hr_contact: 2,
@@ -111,16 +113,16 @@ const INITIAL_USERS = {
     batch: 'Batch 2026-A',
     joining_date: '2026-06-15',
     joiningDate: '2026-06-15',
-    department: 'Software Engineering',
-    department_name: 'Software Engineering',
-    internship_role: 'Full-Stack Developer Intern',
+    department: 'Data Science',
+    department_name: 'Data Science',
+    internship_role: 'Data Science Intern',
     start_date: '2026-06-15',
-    end_date: '2026-09-15',
-    duration: '13 weeks (92 days)',
-    internship_duration: '13 weeks (92 days)',
+    end_date: '2026-09-14',
+    duration: '3 Months',
+    internship_duration: '3 Months',
     address: '742 Evergreen Terrace, Springfield',
     education_qualification: 'Python Full Stack Development',
-    source: 'Direct',
+    source: 'Direct DatGUC',
     assigned_mentor: 3,
     assigned_mentor_name: 'David Miller',
     hr_contact: 2,
@@ -152,16 +154,16 @@ const INITIAL_USERS = {
     batch: 'Batch 2026-B',
     joining_date: '2026-07-01',
     joiningDate: '2026-07-01',
-    department: 'Artificial Intelligence & ML',
-    department_name: 'Artificial Intelligence & ML',
-    internship_role: 'AI & ML Intern',
+    department: 'Financial Analytics',
+    department_name: 'Financial Analytics',
+    internship_role: 'Financial Analytics Intern',
     start_date: '2026-07-01',
-    end_date: '2026-09-30',
-    duration: '13 weeks (91 days)',
-    internship_duration: '13 weeks (91 days)',
+    end_date: '2026-08-31',
+    duration: '2 Months',
+    internship_duration: '2 Months',
     address: '89 Silicon Blvd, San Jose, CA',
     education_qualification: 'Applied AI & Machine Learning',
-    source: 'Referral',
+    source: 'BEAT',
     assigned_mentor: null,
     assigned_mentor_name: null,
     hr_contact: 2,
@@ -177,14 +179,16 @@ const INITIAL_USERS = {
 const INITIAL_PROJECTS = [
   {
     id: 1,
-    title: 'E-Commerce Customer Churn Prediction & Retention Analytics',
-    tools_used: ['Python', 'SQL', 'Tableau', 'Excel'],
-    instructions: `1. Clean and preprocess customer transaction history.
-2. Build a churn prediction classification model (e.g. Random Forest / XGBoost).
-3. Identify top churn factors (inactivity, return frequency, support tickets).
-4. Build an interactive retention dashboard with actionable cohort recommendations.`,
+    title: 'Sales Dashboard & Executive KPI Analytics',
+    department: 'Data Analytics',
+    project_duration: '1 Month',
+    duration_months: 1,
+    tools_used: ['Excel', 'SQL', 'Power BI'],
+    instructions: `1. Clean and preprocess regional retail sales transaction history.
+2. Design an interactive Sales Dashboard tracking YoY revenue, margin, and SKU velocity.
+3. Build automated SQL summary views for executive review.`,
     data_source_type: 'DATABASE',
-    data_source_description: 'PostgreSQL replica: db.internship.local:5432/analytics_ecommerce (Table: customer_logs)',
+    data_source_description: 'PostgreSQL replica: db.internship.local:5432/analytics_sales',
     created_by: 3,
     created_by_name: 'David Miller',
     active_assignments_count: 2,
@@ -192,18 +196,54 @@ const INITIAL_PROJECTS = [
   },
   {
     id: 2,
-    title: 'Financial Portfolio Risk & Monte Carlo Stress Testing',
-    tools_used: ['Excel', 'Python', 'Power BI'],
-    instructions: `1. Fetch historical daily closing prices for S&P 500 tech equities.
-2. Calculate annualized volatility, Sharpe ratio, and Value at Risk (VaR 95% & 99%).
-3. Implement 10,000 iterations of Monte Carlo simulation.
-4. Prepare executive summary presentation for risk committee review.`,
-    data_source_type: 'API',
-    data_source_description: 'Yahoo Finance API / AlphaVantage endpoints with standard daily interval.',
+    title: 'Customer Analysis & Churn Retention Modeling',
+    department: 'Data Analytics',
+    project_duration: '1 Month',
+    duration_months: 1,
+    tools_used: ['Python', 'SQL', 'Tableau'],
+    instructions: `1. Segment customer cohorts by RFM (Recency, Frequency, Monetary) metrics.
+2. Identify top churn factors (inactivity, return frequency, support tickets).
+3. Build an interactive retention dashboard with actionable cohort recommendations.`,
+    data_source_type: 'DATABASE',
+    data_source_description: 'PostgreSQL replica: db.internship.local:5432/analytics_customers',
     created_by: 3,
     created_by_name: 'David Miller',
     active_assignments_count: 1,
     created_at: new Date(Date.now() - 20 * 86400000).toISOString(),
+  },
+  {
+    id: 3,
+    title: 'Business Intelligence & Multi-Channel Warehouse Reporting',
+    department: 'Data Analytics',
+    project_duration: '1 Month',
+    duration_months: 1,
+    tools_used: ['SQL', 'Power BI', 'Tableau'],
+    instructions: `1. Integrate multi-channel supply chain and inventory datasets.
+2. Build star-schema dimensional models and DAX measures.
+3. Publish automated Business Intelligence scorecards.`,
+    data_source_type: 'FILE',
+    data_source_description: 'Enterprise Data Warehouse star-schema extracts (CSV / Parquet).',
+    created_by: 3,
+    created_by_name: 'David Miller',
+    active_assignments_count: 1,
+    created_at: new Date(Date.now() - 10 * 86400000).toISOString(),
+  },
+  {
+    id: 4,
+    title: 'Predictive Analytics & Demand Forecasting Engine',
+    department: 'Data Analytics',
+    project_duration: '1 Month',
+    duration_months: 1,
+    tools_used: ['Python', 'SQL', 'Excel'],
+    instructions: `1. Build time-series and gradient-boosted demand forecasting models.
+2. Evaluate RMSE, MAE, and MAPE across seasonal holdout sets.
+3. Deliver executive forecast presentation.`,
+    data_source_type: 'API',
+    data_source_description: 'Internal Forecasting REST API & Historical Time-Series Store.',
+    created_by: 3,
+    created_by_name: 'David Miller',
+    active_assignments_count: 1,
+    created_at: new Date(Date.now() - 7 * 86400000).toISOString(),
   },
 ];
 
@@ -738,11 +778,22 @@ export const handleMockRequest = async (url, method = 'get', data = null) => {
       const batchVal = parsedData.batch || 'Batch 2026-A';
       const joiningDateVal = parsedData.joining_date || parsedData.joiningDate || parsedData.start_date || new Date().toISOString().split('T')[0];
       const deptVal = parsedData.department_name || parsedData.department || 'Data Analytics';
-      const durationVal =
-        parsedData.duration ||
-        parsedData.internship_duration ||
-        calculateDuration(joiningDateVal, parsedData.end_date) ||
-        '12 weeks';
+      const sourceVal = parsedData.source || 'Direct DatGUC';
+      const isBeatDA = isSpecialBeatDataAnalytics(deptVal, sourceVal);
+      if (isBeatDA && parsedData.duration && !['4 Months', '4 Month', '4', '16 weeks', '12 weeks'].includes(String(parsedData.duration).trim())) {
+        throw {
+          response: {
+            status: 400,
+            data: { detail: 'For Data Analytics + BEAT interns, total duration must be exactly 4 Months.' },
+          },
+        };
+      }
+      const durationVal = isBeatDA
+        ? '4 Months'
+        : parsedData.duration ||
+          parsedData.internship_duration ||
+          calculateDuration(joiningDateVal, parsedData.end_date) ||
+          '2 Months';
 
       const existingUsernames = current.map(i => i.username);
       const autoUsername = generateUniqueInternUsername(rawFull || parsedData.username || `intern.${nextNum}`, existingUsernames);
@@ -996,6 +1047,9 @@ export const handleMockRequest = async (url, method = 'get', data = null) => {
       const newP = {
         id: Date.now(),
         title: parsedData?.title || 'New Project',
+        department: parsedData?.department || 'Data Analytics',
+        project_duration: parsedData?.project_duration || '1 Month',
+        duration_months: parseInt(parsedData?.duration_months) || 1,
         tools_used: typeof parsedData?.tools_used === 'string' ? JSON.parse(parsedData.tools_used) : (parsedData?.tools_used || ['Python']),
         instructions: parsedData?.instructions || '',
         data_source_type: parsedData?.data_source_type || 'DATABASE',
@@ -2002,6 +2056,475 @@ export const handleMockRequest = async (url, method = 'get', data = null) => {
 
   if (cleanUrl === '/hr/interns/import/history') {
     return getStore('hr_import_history', DEFAULT_IMPORT_HISTORY);
+  }
+
+  // 23. Phase 2: Staff Punch-In & Punch-Out Attendance System
+  const todayIso = new Date().toISOString().split('T')[0];
+  const DEFAULT_ATTENDANCE = [
+    {
+      id: 501,
+      user: 2,
+      employee_name: 'Sarah Connor',
+      employee_code: 'HR-0002',
+      role: 'HR',
+      date: todayIso,
+      punch_in_time: new Date(Date.now() - 5 * 3600000).toISOString(),
+      punch_out_time: null,
+      total_working_hours: 0,
+      working_hours_display: 'Active Session',
+      status: 'Present',
+      notes: 'Morning HR onboarding shift',
+    },
+    {
+      id: 502,
+      user: 3,
+      employee_name: 'David Miller',
+      employee_code: 'MNT-0003',
+      role: 'MENTOR',
+      date: todayIso,
+      punch_in_time: new Date(Date.now() - 7.5 * 3600000).toISOString(),
+      punch_out_time: new Date(Date.now() - 0.5 * 3600000).toISOString(),
+      total_working_hours: 7.0,
+      working_hours_display: '7h 0m',
+      status: 'Present',
+      notes: 'Project evaluation & code review session',
+    },
+    {
+      id: 503,
+      user: 4,
+      employee_name: 'Emma Watson',
+      employee_code: 'INT-2026-0001',
+      role: 'INTERN',
+      date: new Date(Date.now() - 86400000).toISOString().split('T')[0],
+      punch_in_time: new Date(Date.now() - 86400000 - 8 * 3600000).toISOString(),
+      punch_out_time: new Date(Date.now() - 86400000 - 0.25 * 3600000).toISOString(),
+      total_working_hours: 7.75,
+      working_hours_display: '7h 45m',
+      status: 'Present',
+      notes: 'Sales Dashboard SQL modeling',
+    },
+  ];
+
+  if (cleanUrl === '/attendance/today') {
+    const records = getStore('staff_attendance', DEFAULT_ATTENDANCE);
+    const uid = activeUser?.id || 2;
+    const myRecords = records.filter(r => Number(r.user) === Number(uid));
+    const activeSession = myRecords.find(r => !r.punch_out_time) || null;
+    const todayRecord = myRecords.find(r => r.date === todayIso) || null;
+    const totalHours = myRecords.reduce((s, r) => s + Number(r.total_working_hours || 0), 0);
+
+    const todayAll = records.filter(r => r.date === todayIso);
+    const punchedInIds = new Set(todayAll.map(r => Number(r.user)));
+    const allInterns = getStore('interns', Object.values(INITIAL_USERS).filter(u => u.role === 'INTERN'));
+    const allMentors = getStore('mentors', Object.values(INITIAL_USERS).filter(u => u.role === 'MENTOR'));
+    const allStaff = [INITIAL_USERS.hr_manager, ...allMentors, ...allInterns];
+    const notPunchedIn = allStaff
+      .filter(u => !punchedInIds.has(Number(u.id)))
+      .map(u => ({
+        id: u.id,
+        name: u.full_name || u.username,
+        role: u.role,
+        email: u.email,
+      }));
+    const notPunchedOut = todayAll
+      .filter(r => !r.punch_out_time)
+      .map(r => ({
+        id: r.user,
+        name: r.employee_name,
+        role: r.role,
+        punch_in_time: r.punch_in_time,
+      }));
+
+    return {
+      today_date: todayIso,
+      is_punched_in: Boolean(activeSession),
+      has_completed_today: Boolean(todayRecord && todayRecord.punch_out_time),
+      active_session: activeSession,
+      today_record: todayRecord,
+      my_total_hours: Number(totalHours.toFixed(2)),
+      my_days_present: myRecords.length,
+      admin_summary: {
+        total_present_today: todayAll.length,
+        currently_punched_in: notPunchedOut.length,
+        completed_shift_today: todayAll.filter(r => Boolean(r.punch_out_time)).length,
+        not_punched_in_count: notPunchedIn.length,
+        not_punched_in_staff: notPunchedIn,
+        not_punched_out_staff: notPunchedOut,
+      },
+    };
+  }
+
+  if (cleanUrl === '/attendance/punch-in' && method.toLowerCase() === 'post') {
+    const records = getStore('staff_attendance', DEFAULT_ATTENDANCE);
+    const uid = activeUser?.id || 2;
+    const activeSession = records.find(r => Number(r.user) === Number(uid) && !r.punch_out_time);
+    if (activeSession) {
+      throw {
+        response: {
+          status: 400,
+          data: { detail: 'You already have an active punch-in session. Please punch out first.' },
+        },
+      };
+    }
+    const existingToday = records.find(r => Number(r.user) === Number(uid) && r.date === todayIso);
+    if (existingToday) {
+      throw {
+        response: {
+          status: 400,
+          data: { detail: 'You have already completed your attendance punch-in for today.' },
+        },
+      };
+    }
+    const role = activeUser?.role || 'HR';
+    const prefix = role === 'HR' ? 'HR' : role === 'MENTOR' ? 'MNT' : role === 'ADMIN' ? 'ADM' : 'INT';
+    const newRec = {
+      id: Date.now(),
+      user: uid,
+      employee_name: activeUser?.full_name || activeUser?.username || 'Staff User',
+      employee_code: activeUser?.intern_code || `${prefix}-${String(uid).padStart(4, '0')}`,
+      role,
+      date: todayIso,
+      punch_in_time: new Date().toISOString(),
+      punch_out_time: null,
+      total_working_hours: 0,
+      working_hours_display: 'Active Session',
+      status: 'Present',
+      notes: parsedData?.notes || '',
+    };
+    records.unshift(newRec);
+    setStore('staff_attendance', records);
+    return newRec;
+  }
+
+  if (cleanUrl === '/attendance/punch-out' && method.toLowerCase() === 'post') {
+    const records = getStore('staff_attendance', DEFAULT_ATTENDANCE);
+    const uid = activeUser?.id || 2;
+    const activeSession = records.find(r => Number(r.user) === Number(uid) && !r.punch_out_time);
+    if (!activeSession) {
+      throw {
+        response: {
+          status: 400,
+          data: { detail: 'Cannot punch out without an active punch-in session.' },
+        },
+      };
+    }
+    const now = new Date();
+    const punchIn = new Date(activeSession.punch_in_time);
+    const diffSecs = Math.max(1, Math.round((now.getTime() - punchIn.getTime()) / 1000));
+    const hrsDec = Number((diffSecs / 3600).toFixed(2));
+    const hrs = Math.floor(diffSecs / 3600);
+    const mins = Math.floor((diffSecs % 3600) / 60);
+    const secs = diffSecs % 60;
+    activeSession.punch_out_time = now.toISOString();
+    activeSession.total_working_hours = hrsDec;
+    activeSession.working_hours_display = hrs > 0 ? `${hrs}h ${mins}m` : mins > 0 ? `${mins}m ${secs}s` : `${secs}s`;
+    if (parsedData?.notes) activeSession.notes = parsedData.notes;
+    setStore('staff_attendance', records);
+    return activeSession;
+  }
+
+  if (cleanUrl === '/attendance') {
+    const records = getStore('staff_attendance', DEFAULT_ATTENDANCE);
+    const role = activeUser?.role || 'HR';
+    if (role === 'ADMIN' || role === 'HR') {
+      return records;
+    }
+    return records.filter(r => Number(r.user) === Number(activeUser?.id || 4));
+  }
+
+  // 24. Phase 4: Internship Structure Management
+  const DEFAULT_STRUCTURES = [
+    { id: 1, department: 'Data Analytics', source: 'BEAT', total_duration_months: 4, total_duration: '4 Months', number_of_projects: 4, description: 'Automated 4-Month BEAT Data Analytics Track (4 × 1-Month Periods)', is_active: true, active_internships_count: 1, created_at: '2026-06-01T09:00:00Z', updated_at: '2026-06-01T09:00:00Z' },
+    { id: 2, department: 'Data Analytics', source: 'Direct DatGUC', total_duration_months: 2, total_duration: '2 Months', number_of_projects: 2, description: 'Direct DatGUC Data Analytics Track (2 Months / 2 Projects)', is_active: true, active_internships_count: 0, created_at: '2026-06-01T09:00:00Z', updated_at: '2026-06-01T09:00:00Z' },
+    { id: 3, department: 'HR Analytics', source: 'ALL', total_duration_months: 2, total_duration: '2 Months', number_of_projects: 2, description: 'HR Analytics Standard Structure (2 Months / 2 Projects)', is_active: true, active_internships_count: 0, created_at: '2026-06-01T09:00:00Z', updated_at: '2026-06-01T09:00:00Z' },
+    { id: 4, department: 'Data Science', source: 'ALL', total_duration_months: 3, total_duration: '3 Months', number_of_projects: 3, description: 'Data Science Advanced Track (3 Months / 3 Projects)', is_active: true, active_internships_count: 1, created_at: '2026-06-01T09:00:00Z', updated_at: '2026-06-01T09:00:00Z' },
+    { id: 5, department: 'Financial Analytics', source: 'ALL', total_duration_months: 2, total_duration: '2 Months', number_of_projects: 2, description: 'Financial Analytics Track (2 Months / 2 Projects)', is_active: true, active_internships_count: 1, created_at: '2026-06-01T09:00:00Z', updated_at: '2026-06-01T09:00:00Z' },
+    { id: 6, department: 'Healthcare Analytics', source: 'ALL', total_duration_months: 2, total_duration: '2 Months', number_of_projects: 2, description: 'Healthcare Analytics Track (2 Months / 2 Projects)', is_active: true, active_internships_count: 0, created_at: '2026-06-01T09:00:00Z', updated_at: '2026-06-01T09:00:00Z' },
+    { id: 7, department: 'Other', source: 'ALL', total_duration_months: 1, total_duration: '1 Month', number_of_projects: 1, description: 'General Internship Structure (1 Month / 1 Project)', is_active: true, active_internships_count: 0, created_at: '2026-06-01T09:00:00Z', updated_at: '2026-06-01T09:00:00Z' },
+  ];
+
+  if (cleanUrl === '/internship-structures') {
+    const structs = getStore('internship_structures', DEFAULT_STRUCTURES);
+    if (method.toLowerCase() === 'post') {
+      const dept = (parsedData.department || 'Data Analytics').trim();
+      const src = (parsedData.source || 'ALL').trim();
+      const months = Number(parsedData.total_duration_months || 1);
+      const numProj = Number(parsedData.number_of_projects || 1);
+      if (isSpecialBeatDataAnalytics(dept, src) && (months !== 4 || numProj !== 4)) {
+        throw {
+          response: {
+            status: 400,
+            data: { detail: 'For Data Analytics + BEAT, total duration must be 4 Months and number of projects must be 4.' },
+          },
+        };
+      }
+      if (structs.some(s => s.department.toLowerCase() === dept.toLowerCase() && (s.source || 'ALL').toLowerCase() === src.toLowerCase())) {
+        throw {
+          response: {
+            status: 400,
+            data: { detail: `An internship structure for department '${dept}' and source '${src}' already exists.` },
+          },
+        };
+      }
+      const newS = {
+        id: Date.now(),
+        department: dept,
+        source: src,
+        total_duration_months: months,
+        total_duration: `${months} ${months === 1 ? 'Month' : 'Months'}`,
+        number_of_projects: numProj,
+        description: parsedData.description || '',
+        is_active: parsedData.is_active !== false,
+        active_internships_count: 0,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      };
+      structs.push(newS);
+      setStore('internship_structures', structs);
+      return newS;
+    }
+    return structs;
+  }
+
+  if (cleanUrl.match(/^\/internship-structures\/\d+$/)) {
+    const sId = parseInt(cleanUrl.split('/')[2]);
+    const structs = getStore('internship_structures', DEFAULT_STRUCTURES);
+    if (method.toLowerCase() === 'patch' || method.toLowerCase() === 'put') {
+      const target = structs.find(s => s.id === sId);
+      if (target) {
+        const months = Number(parsedData.total_duration_months ?? target.total_duration_months);
+        const numProj = Number(parsedData.number_of_projects ?? target.number_of_projects);
+        const dept = parsedData.department || target.department;
+        const src = parsedData.source || target.source || 'ALL';
+        if (isSpecialBeatDataAnalytics(dept, src) && (months !== 4 || numProj !== 4)) {
+          throw {
+            response: {
+              status: 400,
+              data: { detail: 'For Data Analytics + BEAT, total duration must be 4 Months and number of projects must be 4.' },
+            },
+          };
+        }
+        Object.assign(target, parsedData, {
+          total_duration_months: months,
+          total_duration: `${months} ${months === 1 ? 'Month' : 'Months'}`,
+          number_of_projects: numProj,
+          updated_at: new Date().toISOString(),
+        });
+        setStore('internship_structures', structs);
+      }
+      return target || { status: 'updated' };
+    }
+    if (method.toLowerCase() === 'delete') {
+      const target = structs.find(s => s.id === sId);
+      if (target && target.active_internships_count > 0) {
+        throw {
+          response: {
+            status: 400,
+            data: { detail: 'Cannot delete this structure while it is referenced by active internships.' },
+          },
+        };
+      }
+      setStore('internship_structures', structs.filter(s => s.id !== sId));
+      return { status: 'deleted' };
+    }
+  }
+
+  // 25. Phase 7: Automated Internship Period Allocation & Management
+  const ensureMockPeriodsAllocated = () => {
+    const allInterns = getStore('interns', Object.values(INITIAL_USERS).filter(u => u.role === 'INTERN'));
+    const allProjects = getStore('projects', INITIAL_PROJECTS);
+    const structs = getStore('internship_structures', DEFAULT_STRUCTURES);
+    let periods = getStore('internship_periods', []);
+
+    let modified = false;
+    allInterns.forEach((intern) => {
+      const existingForIntern = periods.filter(p => Number(p.intern) === Number(intern.id));
+      const dept = intern.department || 'Data Analytics';
+      const src = intern.source || 'Direct DatGUC';
+      const isBeatDA = isSpecialBeatDataAnalytics(dept, src);
+      const matchedStruct =
+        structs.find(s => s.department.toLowerCase() === dept.toLowerCase() && s.source.toLowerCase() === src.toLowerCase()) ||
+        structs.find(s => s.department.toLowerCase() === dept.toLowerCase() && s.source === 'ALL');
+      const numPeriods = isBeatDA ? 4 : (matchedStruct?.number_of_projects || 1);
+
+      if (existingForIntern.length === 0) {
+        const boundaries = calculateCalendarMonthPeriods(intern.start_date || intern.joining_date || '2026-06-01', numPeriods);
+        boundaries.forEach((b, idx) => {
+          const proj = allProjects[idx] || allProjects[0] || null;
+          periods.push({
+            id: Number(`${intern.id}0${b.period_number}`),
+            intern: intern.id,
+            intern_name: intern.full_name || intern.username,
+            intern_code: intern.intern_code || `INT-2026-${String(intern.id).padStart(4, '0')}`,
+            intern_email: intern.email,
+            department: dept,
+            source: src,
+            period_number: b.period_number,
+            period_title: b.period_title,
+            start_date: b.start_date,
+            end_date: b.end_date,
+            duration: '1 Month',
+            assigned_project: proj ? proj.id : null,
+            assigned_project_title: proj ? proj.title : null,
+            assigned_project_duration: proj ? (proj.project_duration || '1 Month') : '1 Month',
+            assigned_mentor: intern.assigned_mentor || 3,
+            assigned_mentor_name: intern.assigned_mentor_name || 'David Miller',
+            status: idx === 0 && intern.id === 4 ? 'Completed' : (idx === 1 && intern.id === 4 ? 'Ongoing' : 'Not Started'),
+            completion_date: idx === 0 && intern.id === 4 ? b.end_date : null,
+            progress_percentage: idx === 0 && intern.id === 4 ? 100 : (idx === 1 && intern.id === 4 ? 50 : 0),
+            evaluation_score: idx === 0 && intern.id === 4 ? 94.5 : null,
+            evaluation_feedback: idx === 0 && intern.id === 4 ? 'Excellent execution of Period 1 Sales Dashboard deliverables.' : '',
+            override_by: null,
+            override_by_name: null,
+            override_reason: '',
+          });
+        });
+        modified = true;
+      }
+    });
+
+    if (modified) {
+      setStore('internship_periods', periods);
+    }
+    return periods;
+  };
+
+  if (cleanUrl === '/internship-periods/allocate' && method.toLowerCase() === 'post') {
+    const internId = Number(parsedData.intern_id || parsedData.intern);
+    const allInterns = getStore('interns', Object.values(INITIAL_USERS).filter(u => u.role === 'INTERN'));
+    const allProjects = getStore('projects', INITIAL_PROJECTS);
+    const structs = getStore('internship_structures', DEFAULT_STRUCTURES);
+    const targetIntern = allInterns.find(i => Number(i.id) === internId);
+    if (!targetIntern) {
+      throw { response: { status: 404, data: { detail: 'Intern not found.' } } };
+    }
+    if (parsedData.department) {
+      targetIntern.department = parsedData.department;
+      targetIntern.department_name = parsedData.department;
+    }
+    if (parsedData.source) targetIntern.source = parsedData.source;
+    if (parsedData.start_date) {
+      targetIntern.start_date = parsedData.start_date;
+      targetIntern.joining_date = parsedData.start_date;
+    }
+
+    const dept = targetIntern.department || 'Data Analytics';
+    const src = targetIntern.source || 'Direct DatGUC';
+    const isBeatDA = isSpecialBeatDataAnalytics(dept, src);
+    const matchedStruct =
+      structs.find(s => s.department.toLowerCase() === dept.toLowerCase() && s.source.toLowerCase() === src.toLowerCase()) ||
+      structs.find(s => s.department.toLowerCase() === dept.toLowerCase() && s.source === 'ALL');
+    const numPeriods = isBeatDA ? 4 : (matchedStruct?.number_of_projects || 1);
+    const boundaries = calculateCalendarMonthPeriods(targetIntern.start_date || '2026-06-01', numPeriods);
+
+    targetIntern.duration = isBeatDA ? '4 Months' : (matchedStruct?.total_duration || `${numPeriods} Months`);
+    targetIntern.internship_duration = targetIntern.duration;
+    targetIntern.end_date = boundaries[boundaries.length - 1].end_date;
+    setStore('interns', allInterns);
+
+    let periods = getStore('internship_periods', []).filter(p => Number(p.intern) !== internId);
+    const createdPeriods = boundaries.map((b, idx) => {
+      const proj = allProjects[idx] || allProjects[0] || null;
+      return {
+        id: Date.now() + idx,
+        intern: targetIntern.id,
+        intern_name: targetIntern.full_name || targetIntern.username,
+        intern_code: targetIntern.intern_code || `INT-2026-${String(targetIntern.id).padStart(4, '0')}`,
+        intern_email: targetIntern.email,
+        department: dept,
+        source: src,
+        period_number: b.period_number,
+        period_title: b.period_title,
+        start_date: b.start_date,
+        end_date: b.end_date,
+        duration: '1 Month',
+        assigned_project: proj ? proj.id : null,
+        assigned_project_title: proj ? proj.title : null,
+        assigned_project_duration: proj ? (proj.project_duration || '1 Month') : '1 Month',
+        assigned_mentor: targetIntern.assigned_mentor || 3,
+        assigned_mentor_name: targetIntern.assigned_mentor_name || 'David Miller',
+        status: 'Not Started',
+        completion_date: null,
+        progress_percentage: 0,
+        evaluation_score: null,
+        evaluation_feedback: '',
+        override_by: null,
+        override_by_name: null,
+        override_reason: '',
+      };
+    });
+    periods = [...periods, ...createdPeriods];
+    setStore('internship_periods', periods);
+
+    return {
+      intern_id: targetIntern.id,
+      intern_name: targetIntern.full_name || targetIntern.username,
+      department: dept,
+      source: src,
+      total_duration: targetIntern.duration,
+      periods_count: createdPeriods.length,
+      periods: createdPeriods,
+    };
+  }
+
+  if (cleanUrl === '/internship-periods') {
+    const periods = ensureMockPeriodsAllocated();
+    const role = activeUser?.role || 'HR';
+    if (role === 'INTERN') {
+      return periods.filter(p => Number(p.intern) === Number(activeUser?.id || 4));
+    }
+    return periods;
+  }
+
+  if (cleanUrl.match(/^\/internship-periods\/\d+$/)) {
+    const pId = parseInt(cleanUrl.split('/')[2]);
+    const periods = ensureMockPeriodsAllocated();
+    const allProjects = getStore('projects', INITIAL_PROJECTS);
+    const allMentors = getStore('mentors', Object.values(INITIAL_USERS).filter(u => u.role === 'MENTOR'));
+    if (method.toLowerCase() === 'patch' || method.toLowerCase() === 'put') {
+      const target = periods.find(p => p.id === pId);
+      if (target) {
+        const nextStatus = parsedData.status || target.status;
+        const adminOverride = Boolean(parsedData.admin_override);
+        if (target.period_number > 1 && ['Ongoing', 'Under Review', 'Completed'].includes(nextStatus) && nextStatus !== target.status) {
+          const prev = periods.find(
+            p => Number(p.intern) === Number(target.intern) && Number(p.period_number) === Number(target.period_number) - 1
+          );
+          if (prev && prev.status !== 'Completed' && !adminOverride) {
+            throw {
+              response: {
+                status: 400,
+                data: {
+                  detail: `Sequential Period Guard: ${prev.period_title} must be Completed before advancing ${target.period_title} to '${nextStatus}'. HR/Admin may authorize an override with a reason.`,
+                },
+              },
+            };
+          }
+          if (prev && prev.status !== 'Completed' && adminOverride) {
+            target.override_by_name = activeUser?.full_name || 'HR Manager';
+            target.override_reason = parsedData.override_reason || 'Authorized HR/Admin sequential override';
+          }
+        }
+        Object.assign(target, parsedData);
+        if ('assigned_project' in parsedData) {
+          const projObj = allProjects.find(pr => Number(pr.id) === Number(parsedData.assigned_project));
+          target.assigned_project = projObj ? projObj.id : null;
+          target.assigned_project_title = projObj ? proj.title : null;
+          target.assigned_project_duration = projObj ? (projObj.project_duration || '1 Month') : '1 Month';
+        }
+        if ('assigned_mentor' in parsedData) {
+          const mObj = allMentors.find(m => Number(m.id) === Number(parsedData.assigned_mentor));
+          target.assigned_mentor = mObj ? mObj.id : null;
+          target.assigned_mentor_name = mObj ? (mObj.full_name || mObj.username) : null;
+        }
+        if (target.status === 'Completed') {
+          target.progress_percentage = 100;
+          if (!target.completion_date) target.completion_date = new Date().toISOString().split('T')[0];
+        }
+        setStore('internship_periods', periods);
+      }
+      return target || { status: 'updated' };
+    }
   }
 
   return { status: 'ok' };

@@ -28,6 +28,111 @@ export const INTERN_STATUS_OPTIONS = [
   'Terminated',
 ];
 
+export const CANONICAL_DEPARTMENTS = [
+  'HR Analytics',
+  'Data Analytics',
+  'Data Science',
+  'Financial Analytics',
+  'Healthcare Analytics',
+  'Other',
+];
+
+export const CANONICAL_SOURCES = [
+  'Direct DatGUC',
+  'BEAT',
+];
+
+export const PERIOD_STATUS_OPTIONS = [
+  'Not Started',
+  'Ongoing',
+  'Under Review',
+  'Completed',
+  'On Hold',
+];
+
+export function isSpecialBeatDataAnalytics(department, source) {
+  return (
+    String(department || '').trim().toLowerCase() === 'data analytics' &&
+    String(source || '').trim().toUpperCase() === 'BEAT'
+  );
+}
+
+export function addCalendarMonthsUTC(year, month0, day, addMonths) {
+  const totalMonths = year * 12 + month0 + addMonths;
+  const targetYear = Math.floor(totalMonths / 12);
+  const targetMonth0 = totalMonths % 12;
+  const maxDayInTargetMonth = new Date(Date.UTC(targetYear, targetMonth0 + 1, 0)).getUTCDate();
+  const clampedDay = Math.min(day, maxDayInTargetMonth);
+  return new Date(Date.UTC(targetYear, targetMonth0, clampedDay));
+}
+
+export function calculateCalendarMonthPeriods(startDateStr, numPeriods = 4) {
+  let baseYear = 2026;
+  let baseMonth0 = 5; // June
+  let baseDay = 1;
+
+  if (startDateStr && /^\d{4}-\d{2}-\d{2}$/.test(String(startDateStr).trim())) {
+    const [y, m, d] = String(startDateStr).trim().split('-').map(Number);
+    baseYear = y;
+    baseMonth0 = m - 1;
+    baseDay = d;
+  } else {
+    const now = new Date();
+    baseYear = now.getFullYear();
+    baseMonth0 = now.getMonth();
+    baseDay = now.getDate();
+  }
+
+  const periods = [];
+  for (let i = 1; i <= Number(numPeriods || 1); i += 1) {
+    const pStart = addCalendarMonthsUTC(baseYear, baseMonth0, baseDay, i - 1);
+    const nextStart = addCalendarMonthsUTC(baseYear, baseMonth0, baseDay, i);
+    const pEnd = new Date(nextStart.getTime() - 86400000);
+    periods.push({
+      period_number: i,
+      period_title: `Internship ${i}`,
+      start_date: pStart.toISOString().split('T')[0],
+      end_date: pEnd.toISOString().split('T')[0],
+      duration: '1 Month',
+      status: 'Not Started',
+    });
+  }
+  return periods;
+}
+
+export function exportAttendanceRecords(records = [], format = 'csv') {
+  const headers = [
+    'Employee ID',
+    'Employee Name',
+    'Role',
+    'Date',
+    'Punch-In Time',
+    'Punch-Out Time',
+    'Total Working Hours',
+    'Status',
+  ];
+  const rows = records.map((r) => [
+    sanitizeSpreadsheetCell(r.employee_code || `EMP-${r.user || r.id}`),
+    sanitizeSpreadsheetCell(r.employee_name || ''),
+    sanitizeSpreadsheetCell(r.role || ''),
+    sanitizeSpreadsheetCell(r.date || ''),
+    sanitizeSpreadsheetCell(r.punch_in_time ? new Date(r.punch_in_time).toLocaleString() : ''),
+    sanitizeSpreadsheetCell(r.punch_out_time ? new Date(r.punch_out_time).toLocaleString() : 'Active Session'),
+    sanitizeSpreadsheetCell(r.working_hours_display || `${r.total_working_hours || 0} hrs`),
+    sanitizeSpreadsheetCell(r.status || 'Present'),
+  ]);
+
+  const ws = XLSX.utils.aoa_to_sheet([headers, ...rows]);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Staff_Attendance');
+
+  if (format === 'xlsx') {
+    XLSX.writeFile(wb, `staff_attendance_${new Date().toISOString().split('T')[0]}.xlsx`);
+  } else {
+    XLSX.writeFile(wb, `staff_attendance_${new Date().toISOString().split('T')[0]}.csv`, { bookType: 'csv' });
+  }
+}
+
 const COLUMN_ALIASES = {
   full_name: [
     'full_name', 'fullname', 'full name', 'name', 'intern name',

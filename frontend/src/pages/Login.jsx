@@ -19,6 +19,10 @@ const Login = () => {
     setIsSubmitting(true);
     try {
       const userData = await login(username, password);
+      if (userData.must_change_password || userData.mustChangePassword) {
+        navigate('/change-password');
+        return;
+      }
       if (userData.role === 'ADMIN') navigate('/admin/dashboard');
       else if (userData.role === 'HR') navigate('/hr/dashboard');
       else if (userData.role === 'MENTOR') navigate('/mentor/dashboard');
