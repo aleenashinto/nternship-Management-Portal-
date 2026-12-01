@@ -1,9 +1,10 @@
-from rest_framework import viewsets, permissions, status
+from rest_framework import viewsets, permissions, status, serializers
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.decorators import action
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from django.utils import timezone
+from django.utils.dateparse import parse_date
 from django.db.models import Count, Q, Avg
 from django.shortcuts import get_object_or_404
 from datetime import timedelta
@@ -139,12 +140,12 @@ class PortalLoginView(APIView):
                 status=status.HTTP_401_UNAUTHORIZED
             )
 
-        # Check account status
+        # Check account status (C-09)
         if not user.is_active or (
             user.role == UserRole.INTERN and user.intern_status in ['Inactive', 'Terminated']
         ):
             return Response(
-                {'detail': 'Your intern account is currently inactive. Please contact HR.'},
+                {'detail': 'Your account is currently deactivated. Please contact your Administrator or HR.'},
                 status=status.HTTP_403_FORBIDDEN
             )
 
@@ -184,6 +185,12 @@ class ChangePasswordView(APIView):
         if not new_password or len(new_password) < 8:
             return Response(
                 {'detail': 'New password must be at least 8 characters long.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        if new_password.isdigit() or not any(ch.isalpha() for ch in new_password) or not any(ch.isdigit() for ch in new_password):
+            return Response(
+                {'detail': 'Weak password: new password must contain both letters and numbers (min. 8 characters).'},
                 status=status.HTTP_400_BAD_REQUEST
             )
 
@@ -1607,6 +1614,11 @@ class MentorAssignmentsViewSet(viewsets.ModelViewSet):
             decision_val = Evaluation.EvaluationDecision.COMPLETED
             action_name = 'ASSIGNMENT_EVALUATED_COMPLETED'
         elif request_revision:
+            if not str(notes).strip():
+                return Response(
+                    {'detail': 'Feedback is required when requesting corrections.'},
+                    status=status.HTTP_400_BAD_REQUEST
+                )
             assignment.status = ProjectAssignmentStatus.REVISION_REQUIRED
             decision_val = Evaluation.EvaluationDecision.REVISION_REQUIRED
             action_name = 'ASSIGNMENT_REVISION_REQUESTED'
@@ -1746,6 +1758,13 @@ class MentorPresentationsViewSet(viewsets.ModelViewSet):
         return PresentationSchedule.objects.filter(mentor=mentor).select_related('project', 'intern', 'mentor')
 
     def perform_create(self, serializer):
+        pres_date = serializer.validated_data.get('presentation_date')
+        meet_link = (serializer.validated_data.get('google_meet_link') or '').strip()
+        today = timezone.localdate(timezone.now())
+        if pres_date and pres_date < today:
+            raise serializers.ValidationError({'presentation_date': 'Presentation date cannot be in the past.'})
+        if meet_link and not (meet_link.startswith('https://') or meet_link.startswith('http://')):
+            raise serializers.ValidationError({'google_meet_link': 'Meeting link must be a valid http(s) URL.'})
         pres = serializer.save(mentor=self.request.user)
         record_activity_log(
             self.request.user, 'PRESENTATION_SCHEDULED', 'PresentationSchedule', pres.id,
@@ -1920,6 +1939,11 @@ class InternAssignmentsViewSet(viewsets.ReadOnlyModelViewSet):
     @action(detail=True, methods=['post'], parser_classes=[MultiPartParser, FormParser, JSONParser])
     def submit(self, request, pk=None):
         assignment = self.get_object()
+        if assignment.status == ProjectAssignmentStatus.COMPLETED:
+            return Response(
+                {'detail': 'This assignment is already completed and cannot accept further submissions.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
         file_obj = request.FILES.get('submission_file')
         notes = (request.data.get('submission_notes') or '').strip()
         sub_link = (request.data.get('submission_link') or '').strip()
@@ -2002,16 +2026,32 @@ class InternExtensionViewSet(viewsets.ModelViewSet):
 
     def create(self, request, *args, **kwargs):
         assignment_id = request.data.get('assignment')
-        reason = request.data.get('reason')
+        reason = (request.data.get('reason') or '').strip()
         requested_date = request.data.get('requested_date')
 
+        if not reason:
+            return Response({'detail': 'A valid reason is required for an extension request.'}, status=status.HTTP_400_BAD_REQUEST)
+        if not requested_date:
+            return Response({'detail': 'Requested revised due date is required.'}, status=status.HTTP_400_BAD_REQUEST)
+
         assignment = get_object_or_404(ProjectAssignment, id=assignment_id, intern=request.user)
+        parsed_req_date = parse_date(str(requested_date))
+        if not parsed_req_date:
+            return Response({'detail': 'Invalid requested_date format. Use YYYY-MM-DD.'}, status=status.HTTP_400_BAD_REQUEST)
+        today = timezone.localdate(timezone.now())
+        if parsed_req_date < today:
+            return Response({'detail': 'Requested extension date cannot be in the past.'}, status=status.HTTP_400_BAD_REQUEST)
+        if assignment.due_date and parsed_req_date <= assignment.due_date:
+            return Response(
+                {'detail': f'Requested extension date must be after the current due date ({assignment.due_date}).'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
 
         ext = ExtensionRequest.objects.create(
             assignment=assignment,
             intern=request.user,
             reason=reason,
-            requested_date=requested_date,
+            requested_date=parsed_req_date,
             status=ExtensionRequest.RequestStatus.PENDING
         )
 

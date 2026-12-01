@@ -3248,6 +3248,129 @@ class InternshipPortalEndToEndTests(TestCase):
             f"N+1 regression detected: GET /api/mentor/assignments/ executed {len(ctx)} SQL queries!"
         )
 
+    def test_manual_qa_checklist_edge_cases_validation(self):
+        """
+        Verifies strict QA edge cases from the Manual Test Checklist:
+        - C-05: Weak password rejected with reason
+        - C-09: Deactivated staff/user login blocked
+        - MEN-T37: Past presentation date or invalid meeting link rejected
+        - MEN-T48: Empty correction feedback rejected
+        - INT-T10: Blank extension reason, past date, or date <= current due date rejected
+        - INT-T17: Submission upload after assignment completion blocked
+        """
+        today = timezone.localdate(timezone.now())
+
+        # C-05: Weak password rejected
+        self.client.force_authenticate(user=self.intern)
+        weak_short = self.client.post("/api/auth/change-password/", {"new_password": "abc"}, format="json")
+        self.assertEqual(weak_short.status_code, 400)
+        weak_digits = self.client.post("/api/auth/change-password/", {"new_password": "12345678"}, format="json")
+        self.assertEqual(weak_digits.status_code, 400)
+        weak_letters = self.client.post("/api/auth/change-password/", {"new_password": "abcdefgh"}, format="json")
+        self.assertEqual(weak_letters.status_code, 400)
+
+        # C-09: Deactivated user blocked from login
+        deact_user = User.objects.create_user(
+            username="deact_mentor", email="deact_mentor@test.local",
+            password="StrongPass123", role=UserRole.MENTOR, is_active=False,
+        )
+        self.client.force_authenticate(user=None)
+        deact_login = self.client.post(
+            "/api/auth/login/",
+            {"username": deact_user.email, "password": "StrongPass123"},
+            format="json",
+        )
+        self.assertEqual(deact_login.status_code, 403)
+
+        # Setup project & assignment
+        proj = Project.objects.create(
+            title="QA Edge Project",
+            instructions="Verify all QA constraints.",
+            tools_used=["Python"],
+            created_by=self.mentor,
+        )
+        assignment = ProjectAssignment.objects.create(
+            project=proj,
+            intern=self.intern,
+            mentor=self.mentor,
+            assigned_date=today,
+            due_date=today + timedelta(days=5),
+            status=ProjectAssignmentStatus.SUBMITTED,
+        )
+
+        # MEN-T37: Past presentation date & bad link rejected
+        self.client.force_authenticate(user=self.mentor)
+        past_pres = self.client.post(
+            "/api/mentor/presentations/",
+            {
+                "intern": self.intern.id,
+                "project": proj.id,
+                "presentation_date": str(today - timedelta(days=1)),
+                "presentation_time": "10:00:00",
+                "google_meet_link": "https://meet.google.com/valid-room",
+            },
+            format="json",
+        )
+        self.assertEqual(past_pres.status_code, 400)
+        bad_link_pres = self.client.post(
+            "/api/mentor/presentations/",
+            {
+                "intern": self.intern.id,
+                "project": proj.id,
+                "presentation_date": str(today + timedelta(days=2)),
+                "presentation_time": "10:00:00",
+                "google_meet_link": "not-a-valid-url",
+            },
+            format="json",
+        )
+        self.assertEqual(bad_link_pres.status_code, 400)
+
+        # MEN-T48: Empty correction feedback rejected
+        blank_rev = self.client.post(
+            f"/api/mentor/assignments/{assignment.id}/evaluate/",
+            {"request_revision": True, "evaluation_notes": "   "},
+            format="json",
+        )
+        self.assertEqual(blank_rev.status_code, 400)
+
+        # INT-T10: Invalid extension requests rejected (blank reason, past date, date <= due date)
+        self.client.force_authenticate(user=self.intern)
+        ext_blank = self.client.post(
+            "/api/intern/extensions/",
+            {"assignment": assignment.id, "reason": "  ", "requested_date": str(today + timedelta(days=10))},
+            format="json",
+        )
+        self.assertEqual(ext_blank.status_code, 400)
+        ext_past = self.client.post(
+            "/api/intern/extensions/",
+            {"assignment": assignment.id, "reason": "Need time", "requested_date": str(today - timedelta(days=1))},
+            format="json",
+        )
+        self.assertEqual(ext_past.status_code, 400)
+        ext_before_due = self.client.post(
+            "/api/intern/extensions/",
+            {"assignment": assignment.id, "reason": "Need time", "requested_date": str(today + timedelta(days=3))},
+            format="json",
+        )
+        self.assertEqual(ext_before_due.status_code, 400)
+
+        # INT-T17: Upload submission after completion blocked
+        self.client.force_authenticate(user=self.mentor)
+        done_res = self.client.post(
+            f"/api/mentor/assignments/{assignment.id}/evaluate/",
+            {"score": 95, "evaluation_notes": "Excellent work", "mark_completed": True},
+            format="json",
+        )
+        self.assertEqual(done_res.status_code, 200)
+        self.client.force_authenticate(user=self.intern)
+        blocked_sub = self.client.post(
+            f"/api/intern/assignments/{assignment.id}/submit/",
+            {"submission_notes": "Trying to upload after completion"},
+            format="json",
+        )
+        self.assertEqual(blocked_sub.status_code, 400)
+
+
 
 
 
