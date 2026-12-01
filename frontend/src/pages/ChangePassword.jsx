@@ -68,9 +68,9 @@ const ChangePassword = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/50 to-indigo-50/40 flex items-center justify-center p-4">
-      <div className="w-full max-w-md bg-white rounded-3xl shadow-xl border border-gray-100 overflow-hidden">
-        <div className="bg-gradient-to-r from-blue-600 to-blue-800 px-8 py-7 text-white text-center">
+    <div className="min-h-screen bg-gradient-to-br from-[#F6F5FC] via-white to-[#ECEAF7] flex items-center justify-center p-4">
+      <div className="w-full max-w-md bg-white rounded-3xl shadow-xl border border-[#D7D3E9] overflow-hidden">
+        <div className="bg-gradient-to-r from-[#4C3D9F] via-[#3B2E82] to-[#2D2266] px-8 py-7 text-white text-center">
           <div className="inline-flex items-center justify-center bg-white rounded-2xl px-4 py-2 mb-3 shadow-sm">
             <img
               src={branding?.primary_logo || '/beat-logo.png'}
@@ -78,17 +78,17 @@ const ChangePassword = () => {
               className="h-8 w-auto object-contain"
             />
           </div>
-          <h1 className="text-xl font-bold tracking-tight">Set Your Permanent Password</h1>
-          <p className="text-blue-100 text-xs mt-1">
+          <h1 className="text-xl font-bold tracking-tight text-white">Set Your Permanent Password</h1>
+          <p className="text-[#ECEAF7] text-xs mt-1">
             First-login security requirement for <strong>@{user?.username}</strong>
           </p>
         </div>
 
         <div className="p-8 space-y-5">
-          <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 flex items-start space-x-2.5 text-xs text-amber-900">
-            <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+          <div className="p-3.5 rounded-2xl bg-[#F6F5FC] border border-[#BAB4DA] flex items-start space-x-2.5 text-xs text-[#21184F]">
+            <ShieldAlert className="w-4 h-4 text-[#4C3D9F] shrink-0 mt-0.5" />
             <div>
-              <strong>Temporary Credential Active:</strong> You logged in with an HR-generated temporary password. Please create a strong permanent password (min. 8 characters) to access your dashboard.
+              <strong>Temporary Credential Active:</strong> You logged in with an initial temporary password. Please create a strong permanent password (min. 8 characters) to access your dashboard.
             </div>
           </div>
 
@@ -154,7 +154,7 @@ const ChangePassword = () => {
             <button
               type="submit"
               disabled={submitting}
-              className="w-full py-3 px-4 rounded-xl font-semibold text-sm text-white bg-blue-600 hover:bg-blue-700 shadow-md shadow-blue-500/20 flex items-center justify-center space-x-2 disabled:opacity-50 transition-all"
+              className="w-full py-3 px-4 rounded-xl font-semibold text-sm text-white bg-[#4C3D9F] hover:bg-[#3B2E82] shadow-md shadow-[#4C3D9F]/25 flex items-center justify-center space-x-2 disabled:opacity-50 transition-all"
             >
               <Lock className="w-4 h-4" />
               <span>{submitting ? 'Updating Password...' : 'Update Password & Continue'}</span>

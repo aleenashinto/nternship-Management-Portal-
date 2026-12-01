@@ -2595,6 +2595,9 @@ class InternshipPortalEndToEndTests(TestCase):
         self.assertEqual(hr_kpis["total_projects_assigned"], 3)
         self.assertEqual(hr_kpis["completed_projects"], 1)
         self.assertEqual(hr_kpis["pending_certificate_approvals"], 1)
+        self.assertIn("completed_internships", hr_kpis)
+        self.assertIn("active_internships", hr_kpis)
+        self.assertGreaterEqual(hr_kpis["completed_internships"], 1)
         self.assertEqual(len(hr_dash.data["pending_certificates"]), 1)
         self.assertEqual(hr_dash.data["attendance_today"]["present_today"], 2)
 
@@ -2632,10 +2635,21 @@ class InternshipPortalEndToEndTests(TestCase):
         self.assertEqual(m1_dash.data["kpis"]["total_projects_assigned"], 2)
         self.assertEqual(m1_dash.data["kpis"]["completed_projects"], 1)
         self.assertEqual(m1_dash.data["kpis"]["projects_awaiting_evaluation"], 1)
+        self.assertEqual(m1_dash.data["kpis"]["pending_corrections"], 0)
+        self.assertEqual(m1_dash.data["kpis"]["resubmission_reviews"], 0)
+        self.assertEqual(len(m1_dash.data["intern_progress"]), 2)
         self.assertEqual(m1_dash.data["attendance_today"]["interns_present_today"], 1)
         m1_depts = {d["department"] for d in m1_dash.data["department_breakdown"]}
         self.assertEqual(m1_depts, {"Data Analytics", "Data Science"})
         self.assertNotIn("Financial Analytics", m1_depts)
+
+        # Verify Intern Profile returns distinct internship_overview (INT-15)
+        self.client.force_authenticate(user=self.intern)
+        intern_prof = self.client.get("/api/intern/profile/")
+        self.assertEqual(intern_prof.status_code, 200)
+        self.assertIn("internship_overview", intern_prof.data)
+        self.assertTrue(intern_prof.data["internship_overview"]["distinct_from_project_completion"])
+        self.assertIn("overall_status", intern_prof.data["internship_overview"])
 
         self.client.force_authenticate(user=mentor_b)
         m2_dash = self.client.get("/api/mentor/dashboard/")

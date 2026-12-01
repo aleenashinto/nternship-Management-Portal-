@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../../api/client';
+import DashboardAttendanceCard from '../../components/DashboardAttendanceCard';
 import { DonutChart, HorizontalBarChart, AttendanceTodayStrip } from '../../components/DashboardCharts';
 import {
   Users, FolderKanban, CheckCircle2, Clock, AlertTriangle,
@@ -191,6 +192,130 @@ const MentorDashboard = () => {
               Calendar <ArrowRight className="w-3 h-3 ml-0.5" />
             </Link>
           </div>
+        </div>
+
+        {/* Completed Internships (MEN-02) */}
+        <div className="bg-white p-5 rounded-2xl border border-[#D7D3E9] shadow-xs">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-[#4A436B] uppercase">Completed Internships</span>
+            <div className="p-2.5 bg-[#ECEAF7] text-[#4C3D9F] rounded-xl">
+              <CheckCircle2 className="w-5 h-5" />
+            </div>
+          </div>
+          <div className="mt-3 flex items-baseline justify-between">
+            <span className="text-2xl font-bold text-[#4C3D9F]">{kpis.completed_internships ?? 0}</span>
+            <Link to="/mentor/interns" className="text-xs text-[#4C3D9F] hover:text-[#3B2E82] font-semibold flex items-center">
+              Sign-offs <ArrowRight className="w-3 h-3 ml-0.5" />
+            </Link>
+          </div>
+        </div>
+
+        {/* Pending Corrections (MEN-02) */}
+        <div className="bg-white p-5 rounded-2xl border border-[#D7D3E9] shadow-xs">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-[#4A436B] uppercase">Pending Corrections</span>
+            <div className="p-2.5 bg-amber-50 text-amber-700 rounded-xl">
+              <AlertTriangle className="w-5 h-5" />
+            </div>
+          </div>
+          <div className="mt-3 flex items-baseline justify-between">
+            <span className="text-2xl font-bold text-amber-700">{kpis.pending_corrections ?? 0}</span>
+            <span className="text-xs text-[#4A436B]">Revision requested</span>
+          </div>
+        </div>
+
+        {/* Resubmission Reviews (MEN-02) */}
+        <div className="bg-white p-5 rounded-2xl border border-[#D7D3E9] shadow-xs">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-[#4A436B] uppercase">Resubmission Reviews</span>
+            <div className="p-2.5 bg-[#ECEAF7] text-[#3B2E82] rounded-xl">
+              <FileCheck2 className="w-5 h-5" />
+            </div>
+          </div>
+          <div className="mt-3 flex items-baseline justify-between">
+            <span className="text-2xl font-bold text-[#3B2E82]">{kpis.resubmission_reviews ?? 0}</span>
+            <Link to="/mentor/assignments" className="text-xs text-[#4C3D9F] hover:text-[#3B2E82] font-semibold flex items-center">
+              Re-evaluate <ArrowRight className="w-3 h-3 ml-0.5" />
+            </Link>
+          </div>
+        </div>
+      </div>
+
+      {/* MEN-03: Mentor Dashboard Punch In / Out Widget */}
+      <DashboardAttendanceCard
+        historyPath="/mentor/attendance"
+        title="Mentor Punch In / Out & Live Shift"
+      />
+
+      {/* MEN-02: Intern-Wise Progress Table (Strictly Scoped to Own Interns) */}
+      <div className="bg-white rounded-2xl border border-[#D7D3E9] shadow-xs overflow-hidden">
+        <div className="p-5 border-b border-[#ECEAF7] flex items-center justify-between">
+          <div>
+            <h2 className="text-base font-bold text-[#1A1536]">Intern-Wise Progress Overview</h2>
+            <p className="text-xs text-[#4A436B] mt-0.5">
+              Project completion, pending corrections, average scores, and internship status for your assigned interns.
+            </p>
+          </div>
+          <Link
+            to="/mentor/interns"
+            className="inline-flex items-center space-x-1 text-xs font-semibold text-[#4C3D9F] hover:text-[#3B2E82]"
+          >
+            <span>Open Full Roster</span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
+        </div>
+        <div className="overflow-x-auto">
+          {!data?.intern_progress || data.intern_progress.length === 0 ? (
+            <div className="py-8 text-center text-xs text-[#4A436B]">No assigned interns yet.</div>
+          ) : (
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr>
+                  <th className="px-5 py-3">Intern</th>
+                  <th className="px-5 py-3">Dept / Source</th>
+                  <th className="px-5 py-3">Projects</th>
+                  <th className="px-5 py-3">Corrections / Resub</th>
+                  <th className="px-5 py-3">Avg Score</th>
+                  <th className="px-5 py-3">Internship Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#ECEAF7]">
+                {data.intern_progress.map((row) => (
+                  <tr key={row.intern_id}>
+                    <td className="px-5 py-3.5">
+                      <div className="font-bold text-[#1A1536]">{row.intern_name}</div>
+                      <div className="text-[11px] text-[#4A436B]">{row.email}</div>
+                    </td>
+                    <td className="px-5 py-3.5 text-[#261F47]">
+                      <span className="font-semibold">{row.department}</span> • {row.source}
+                    </td>
+                    <td className="px-5 py-3.5">
+                      <div className="font-bold text-[#1A1536]">
+                        {row.completed_projects}/{row.total_assigned} ({row.completion_rate}%)
+                      </div>
+                      <div className="w-24 h-1.5 bg-[#ECEAF7] rounded-full mt-1 overflow-hidden">
+                        <div
+                          className="h-full bg-[#4C3D9F] rounded-full"
+                          style={{ width: `${Math.min(100, row.completion_rate || 0)}%` }}
+                        />
+                      </div>
+                    </td>
+                    <td className="px-5 py-3.5 text-[#261F47]">
+                      {row.pending_corrections} rev / {row.resubmission_reviews} resub
+                    </td>
+                    <td className="px-5 py-3.5 font-bold text-[#4C3D9F]">
+                      {row.average_score !== null ? `${row.average_score}/100` : '—'}
+                    </td>
+                    <td className="px-5 py-3.5">
+                      <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#ECEAF7] text-[#3B2E82]">
+                        {row.internship_status}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
         </div>
       </div>
 

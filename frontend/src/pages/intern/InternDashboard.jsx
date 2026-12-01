@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../../api/client';
+import DashboardAttendanceCard from '../../components/DashboardAttendanceCard';
 import { downloadCertificatePdf } from '../../utils/certificatePdf';
 import {
   GraduationCap, UserCheck, FolderKanban, CheckCircle2,
@@ -35,7 +36,7 @@ const InternDashboard = () => {
     );
   }
 
-  const { user, summary, assignments, presentations, certificate, periods, mentor_notes } = data || {};
+  const { user, summary, assignments, presentations, certificate, periods, mentor_notes, internship_overview } = data || {};
   const internPeriods = Array.isArray(periods) && periods.length > 0
     ? periods
     : (Array.isArray(user?.internship_periods) ? user.internship_periods : []);
@@ -126,6 +127,45 @@ const InternDashboard = () => {
           </div>
         </div>
       </div>
+
+      {/* INT-15: Overall Internship Status (Distinct from Project Completion) */}
+      <div className="bg-white p-5 rounded-2xl border border-[#D7D3E9] shadow-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-bold uppercase tracking-wider text-[#4A436B]">
+              Overall Internship Status
+            </span>
+            <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[#ECEAF7] text-[#3B2E82] border border-[#BAB4DA]">
+              {internship_overview?.overall_status || 'Ongoing'}
+            </span>
+          </div>
+          <p className="text-xs text-[#4A436B] mt-1">
+            Internship completion is evaluated independently of individual project completion and is signed off by your Mentor.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-4 text-xs text-[#261F47]">
+          <div>
+            <span className="text-[#4A436B] block">Start Date</span>
+            <strong>{internship_overview?.start_date || user?.start_date || user?.joining_date || '—'}</strong>
+          </div>
+          <div>
+            <span className="text-[#4A436B] block">End Date</span>
+            <strong>{internship_overview?.end_date || user?.end_date || '—'}</strong>
+          </div>
+          {internship_overview?.completion_date && (
+            <div>
+              <span className="text-[#4A436B] block">Completed On</span>
+              <strong className="text-[#4C3D9F]">{internship_overview.completion_date}</strong>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* INT-21: Intern Dashboard Punch In / Out Widget */}
+      <DashboardAttendanceCard
+        historyPath="/intern/attendance"
+        title="My Attendance — Punch In / Out"
+      />
 
       {/* Certificate Status Banner */}
       <div className="bg-gradient-to-r from-[#4C3D9F] via-[#3B2E82] to-[#21184F] text-white rounded-3xl p-6 sm:p-8 relative overflow-hidden shadow-lg shadow-[#4C3D9F]/25">

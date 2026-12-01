@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../../api/client';
 import Modal from '../../components/Modal';
+import DashboardAttendanceCard from '../../components/DashboardAttendanceCard';
 import { DonutChart, HorizontalBarChart, AttendanceTodayStrip } from '../../components/DashboardCharts';
 import {
   Users, UserCheck, Award, FolderKanban, CheckCircle2, Clock,
@@ -282,10 +283,44 @@ const HRDashboard = () => {
             </span>
           </div>
         </div>
+
+        {/* Internships Completed (HR-02 / HR-04) */}
+        <div className="bg-white p-5 rounded-2xl border border-[#D7D3E9] shadow-xs">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-[#4A436B] uppercase">Internships Completed</span>
+            <div className="p-2.5 bg-[#ECEAF7] text-[#4C3D9F] rounded-xl">
+              <Sparkles className="w-5 h-5" />
+            </div>
+          </div>
+          <div className="mt-3 flex items-baseline justify-between">
+            <span className="text-2xl font-bold text-[#4C3D9F]">{kpis.completed_internships ?? 0}</span>
+            <span className="text-xs font-semibold text-[#3B2E82] bg-[#ECEAF7] px-2 py-0.5 rounded-full">
+              {kpis.active_internships ?? kpis.active_interns ?? 0} active
+            </span>
+          </div>
+        </div>
       </div>
 
-      {/* Phase 8: Today's Attendance Summary & Analytics Charts */}
-      <AttendanceTodayStrip attendance={data?.attendance_today} title="Today's Attendance Summary" />
+      {/* HR-05: Dashboard Punch In/Out Widget & Today's Attendance Status */}
+      <DashboardAttendanceCard
+        historyPath="/hr/attendance"
+        title="HR Punch In / Out & Today's Attendance Status"
+      />
+
+      {/* HR-04: Active vs Completed Internships Comparison & Organisation Attendance Summary */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <DonutChart
+          title="Active vs Completed Internships"
+          subtitle="Live internship progression across all allocated periods"
+          data={[
+            { name: 'Active Internships', value: kpis.active_internships ?? kpis.active_interns ?? 0 },
+            { name: 'Completed Internships', value: kpis.completed_internships ?? 0 },
+            { name: 'Approved Certificates', value: kpis.approved_certificates ?? 0 },
+          ]}
+          centerLabel="Internships"
+        />
+        <AttendanceTodayStrip attendance={data?.attendance_today} title="Today's Organisation Attendance Summary" />
+      </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <DonutChart

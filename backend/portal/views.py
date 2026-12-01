@@ -402,6 +402,16 @@ class HRDashboardView(APIView):
 
         pending_certificates = Certificate.objects.filter(status='PENDING').count()
         approved_certificates = Certificate.objects.filter(status='APPROVED').count()
+        completed_internships = InternshipPeriod.objects.filter(
+            status__in=['Completed', 'Certificate Pending', 'Certificate Approved']
+        ).count()
+        if completed_internships == 0:
+            completed_internships = Certificate.objects.filter(status__in=['PENDING', 'APPROVED']).count()
+        active_internships = InternshipPeriod.objects.filter(
+            status__in=['Not Started', 'Ongoing']
+        ).count()
+        if active_internships == 0:
+            active_internships = active_interns
         recent_pending_certs = Certificate.objects.filter(status='PENDING').select_related(
             'intern', 'internship_period', 'completed_by_mentor'
         ).order_by('-request_date')[:10]
@@ -414,6 +424,8 @@ class HRDashboardView(APIView):
                 'total_mentors': total_mentors,
                 'total_interns': total_interns,
                 'active_interns': active_interns,
+                'active_internships': active_internships,
+                'completed_internships': completed_internships,
                 'interns_without_mentors': interns_without_mentor,
                 'total_projects_assigned': total_assignments,
                 'completed_projects': completed_projects,
@@ -912,6 +924,8 @@ class MentorDashboardView(APIView):
             ]
         ).count()
         overdue_projects = assignments_qs.filter(status=ProjectAssignmentStatus.OVERDUE).count()
+        pending_corrections = assignments_qs.filter(status=ProjectAssignmentStatus.REVISION_REQUIRED).count()
+        resubmission_reviews = assignments_qs.filter(status=ProjectAssignmentStatus.RESUBMITTED).count()
         awaiting_eval = assignments_qs.filter(
             status__in=[ProjectAssignmentStatus.SUBMITTED, ProjectAssignmentStatus.RESUBMITTED]
         ).count()
@@ -932,14 +946,63 @@ class MentorDashboardView(APIView):
             status__in=['PENDING', 'APPROVED']
         ).count()
 
-        # Scoped Department & Source breakdown (own interns only)
+        # Scoped Department, Source & Intern-wise progress (MEN-02)
         dept_map = {}
         source_map = {}
-        for intr in assigned_interns_qs:
+        all_scoped_assignments = list(assignments_qs.values('intern_id', 'status', 'score'))
+        assign_by_intern = {}
+        for row in all_scoped_assignments:
+            assign_by_intern.setdefault(row['intern_id'], []).append(row)
+
+        periods_by_intern = {}
+        for prd in InternshipPeriod.objects.filter(intern_id__in=assigned_intern_ids).order_by('period_number'):
+            periods_by_intern.setdefault(prd.intern_id, []).append(prd)
+
+        intern_progress = []
+        for intr in assigned_interns_qs.order_by('first_name', 'username'):
             d = (intr.department or 'Other').strip() or 'Other'
             dept_map.setdefault(d, {'department': d, 'intern_count': 0})['intern_count'] += 1
             s = (intr.source or 'Direct DatGUC').strip() or 'Direct DatGUC'
             source_map.setdefault(s, {'source': s, 'intern_count': 0})['intern_count'] += 1
+
+            i_assigns = assign_by_intern.get(intr.id, [])
+            i_total = len(i_assigns)
+            i_done = sum(1 for a in i_assigns if a['status'] == ProjectAssignmentStatus.COMPLETED)
+            i_overdue = sum(1 for a in i_assigns if a['status'] == ProjectAssignmentStatus.OVERDUE)
+            i_rev = sum(1 for a in i_assigns if a['status'] == ProjectAssignmentStatus.REVISION_REQUIRED)
+            i_resub = sum(1 for a in i_assigns if a['status'] == ProjectAssignmentStatus.RESUBMITTED)
+            scores = [a['score'] for a in i_assigns if a['score'] is not None]
+            avg_sc = round(sum(scores) / len(scores), 1) if scores else None
+
+            i_periods = periods_by_intern.get(intr.id, [])
+            completed_prds = sum(
+                1 for p in i_periods if p.status in ('Completed', 'Certificate Pending', 'Certificate Approved')
+            )
+            if i_periods:
+                if completed_prds == len(i_periods):
+                    overall_status = i_periods[-1].status
+                elif completed_prds > 0:
+                    overall_status = f"{completed_prds}/{len(i_periods)} Periods Completed"
+                else:
+                    overall_status = i_periods[0].status
+            else:
+                overall_status = 'Ongoing' if intr.is_active_intern else 'Completed'
+
+            intern_progress.append({
+                'intern_id': intr.id,
+                'intern_name': intr.get_full_name() or intr.username,
+                'email': intr.email,
+                'department': d,
+                'source': s,
+                'total_assigned': i_total,
+                'completed_projects': i_done,
+                'overdue_projects': i_overdue,
+                'pending_corrections': i_rev,
+                'resubmission_reviews': i_resub,
+                'average_score': avg_sc,
+                'completion_rate': round((i_done / i_total) * 100, 1) if i_total else 0.0,
+                'internship_status': overall_status,
+            })
 
         status_breakdown = [
             {'name': 'Completed', 'value': completed_projects},
@@ -952,7 +1015,7 @@ class MentorDashboardView(APIView):
             },
             {
                 'name': 'Revision Required',
-                'value': assignments_qs.filter(status=ProjectAssignmentStatus.REVISION_REQUIRED).count(),
+                'value': pending_corrections,
             },
             {'name': 'Overdue', 'value': overdue_projects},
         ]
@@ -971,10 +1034,13 @@ class MentorDashboardView(APIView):
                 'pending_projects': pending_projects,
                 'overdue_projects': overdue_projects,
                 'projects_awaiting_evaluation': awaiting_eval,
+                'pending_corrections': pending_corrections,
+                'resubmission_reviews': resubmission_reviews,
                 'pending_extensions': pending_extensions,
                 'upcoming_presentations': upcoming_presentations,
                 'completed_internships': completed_internships,
             },
+            'intern_progress': intern_progress,
             'department_breakdown': sorted(dept_map.values(), key=lambda x: (-x['intern_count'], x['department'])),
             'source_breakdown': sorted(source_map.values(), key=lambda x: (-x['intern_count'], x['source'])),
             'status_breakdown': status_breakdown,
@@ -1758,10 +1824,53 @@ class InternProfileView(APIView):
         total_assigned = assignments.count()
         avg_score = assignments.filter(score__isnull=False).aggregate(Avg('score'))['score__avg']
         notes_data = MentorNoteSerializer(notes, many=True).data
+        periods_list = list(periods)
+        completed_periods = [
+            p for p in periods_list
+            if p.status in ('Completed', 'Certificate Pending', 'Certificate Approved')
+        ]
+        if periods_list:
+            start_dt = periods_list[0].start_date
+            end_dt = periods_list[-1].end_date
+            latest_completion_dt = max((p.completion_date for p in periods_list if p.completion_date), default=None)
+            if len(completed_periods) == len(periods_list):
+                if all(p.status == 'Certificate Approved' for p in periods_list):
+                    overall_internship_status = 'Certificate Approved'
+                elif any(p.status == 'Certificate Rejected' for p in periods_list):
+                    overall_internship_status = 'Certificate Rejected'
+                elif any(p.status == 'Certificate Pending' for p in periods_list):
+                    overall_internship_status = 'Certificate Pending'
+                else:
+                    overall_internship_status = 'Completed'
+            elif any(p.status == 'Ongoing' for p in periods_list) or completed_periods:
+                overall_internship_status = 'Ongoing'
+            else:
+                overall_internship_status = periods_list[0].status
+        else:
+            start_dt = intern.start_date or intern.joining_date
+            end_dt = intern.end_date
+            latest_completion_dt = certificate.completion_date if certificate else None
+            if certificate:
+                overall_internship_status = (
+                    'Certificate Approved' if certificate.status == 'APPROVED'
+                    else 'Certificate Rejected' if certificate.status == 'REJECTED'
+                    else 'Certificate Pending'
+                )
+            else:
+                overall_internship_status = 'Ongoing' if intern.is_active_intern else 'Completed'
 
         return Response({
             'user': UserSerializer(intern).data,
-            'periods': InternshipPeriodSerializer(periods, many=True).data,
+            'periods': InternshipPeriodSerializer(periods_list, many=True).data,
+            'internship_overview': {
+                'overall_status': overall_internship_status,
+                'start_date': start_dt.isoformat() if start_dt else None,
+                'end_date': end_dt.isoformat() if end_dt else None,
+                'completion_date': latest_completion_dt.isoformat() if latest_completion_dt else None,
+                'completed_periods_count': len(completed_periods),
+                'total_periods_count': len(periods_list),
+                'distinct_from_project_completion': True,
+            },
             'summary': {
                 'total_assigned': total_assigned,
                 'completed': completed_count,
