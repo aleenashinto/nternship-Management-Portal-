@@ -2,48 +2,40 @@ import React from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import NotificationDropdown from './NotificationDropdown';
+import AttendanceHeaderWidget from './AttendanceHeaderWidget';
+import Logo from './Logo';
 import { LogOut, GraduationCap, Shield, Briefcase, Award } from 'lucide-react';
 
 const Navbar = ({ onToggleSidebar }) => {
   const { user, logout } = useAuth();
-  const { branding, theme } = useTheme();
-
-  const isDarkHeader =
-    theme?.color_mode === 'dark' ||
-    (theme?.header_color && theme.header_color.toLowerCase() !== '#ffffff' && theme.header_color.toLowerCase() !== '#f8fafc');
-
-  const activeDesktopLogo = isDarkHeader
-    ? branding?.dark_logo || branding?.primary_logo || '/beat-logo.png'
-    : branding?.primary_logo || '/beat-logo.png';
-
-  const activeMobileLogo = branding?.mobile_logo || activeDesktopLogo;
+  const { branding } = useTheme();
 
   const getRoleBadge = (role) => {
     switch (role) {
       case 'ADMIN':
         return (
-          <span className="flex items-center space-x-1 px-2.5 py-0.5 text-xs font-semibold rounded-full bg-purple-100 text-purple-700 border border-purple-200">
+          <span className="flex items-center space-x-1 px-2.5 py-0.5 text-xs font-bold rounded-full bg-[#4C3D9F] text-white border border-[#3B2E82]">
             <Shield className="w-3 h-3" />
             <span>Admin</span>
           </span>
         );
       case 'HR':
         return (
-          <span className="flex items-center space-x-1 px-2.5 py-0.5 text-xs font-semibold rounded-full bg-blue-100 text-blue-700 border border-blue-200">
+          <span className="flex items-center space-x-1 px-2.5 py-0.5 text-xs font-bold rounded-full bg-[#ECEAF7] text-[#3B2E82] border border-[#BAB4DA]">
             <Award className="w-3 h-3" />
             <span>HR Manager</span>
           </span>
         );
       case 'MENTOR':
         return (
-          <span className="flex items-center space-x-1 px-2.5 py-0.5 text-xs font-semibold rounded-full bg-emerald-100 text-emerald-700 border border-emerald-200">
+          <span className="flex items-center space-x-1 px-2.5 py-0.5 text-xs font-bold rounded-full bg-[#F6F5FC] text-[#4C3D9F] border border-[#BAB4DA]">
             <Briefcase className="w-3 h-3" />
             <span>Mentor (Team Lead)</span>
           </span>
         );
       case 'INTERN':
         return (
-          <span className="flex items-center space-x-1 px-2.5 py-0.5 text-xs font-semibold rounded-full bg-amber-100 text-amber-700 border border-amber-200">
+          <span className="flex items-center space-x-1 px-2.5 py-0.5 text-xs font-bold rounded-full bg-white text-[#4C3D9F] border border-[#877DBF]">
             <GraduationCap className="w-3 h-3" />
             <span>Intern</span>
           </span>
@@ -55,17 +47,19 @@ const Navbar = ({ onToggleSidebar }) => {
 
   return (
     <header
-      className="h-16 bg-white border-b border-gray-200 sticky top-0 z-30 flex items-center justify-between px-4 sm:px-6 shadow-xs transition-colors"
+      className="h-16 bg-white border-b border-[#D7D3E9] border-t-[3px] border-t-[#4C3D9F] sticky top-0 z-30 flex items-center justify-between px-4 sm:px-6 shadow-xs transition-colors"
       style={{
         backgroundColor: 'var(--color-header, #ffffff)',
-        borderColor: 'var(--color-border, #e2e8f0)',
+        borderBottomColor: 'var(--color-border, #D7D3E9)',
       }}
     >
       {/* Brand logo & mobile toggle */}
       <div className="flex items-center space-x-3">
         <button
+          type="button"
           onClick={onToggleSidebar}
-          className="lg:hidden p-2 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-lg"
+          aria-label="Toggle Navigation Sidebar"
+          className="lg:hidden p-2 text-slate-700 hover:text-slate-900 hover:bg-slate-100 rounded-lg"
           title="Toggle Navigation"
         >
           <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -74,21 +68,17 @@ const Navbar = ({ onToggleSidebar }) => {
         </button>
 
         <div className="flex items-center space-x-2">
-          <img
-            src={activeDesktopLogo}
-            alt={branding?.site_name || 'Beat'}
-            className="hidden sm:block h-9 w-auto object-contain"
-          />
-          <img
-            src={activeMobileLogo}
-            alt={branding?.site_name || 'Beat'}
-            className="sm:hidden h-8 w-auto object-contain"
-          />
+          <div className="hidden sm:block">
+            <Logo variant="auto" size="md" />
+          </div>
+          <div className="sm:hidden">
+            <Logo variant="mobile" size="sm" />
+          </div>
           <div>
-            <span className="hidden md:inline-block font-semibold text-gray-700 tracking-tight text-sm border-l border-gray-200 pl-3">
+            <span className="hidden md:inline-block font-bold text-slate-800 tracking-tight text-sm border-l border-slate-200 pl-3">
               {branding?.site_name || 'Internship Portal'}
             </span>
-            <span className="hidden sm:inline-block ml-2 text-[11px] font-medium text-gray-400 bg-gray-100 px-2 py-0.5 rounded">
+            <span className="hidden sm:inline-block ml-2 text-[11px] font-semibold text-slate-600 bg-slate-100 px-2 py-0.5 rounded">
               v1.0
             </span>
           </div>
@@ -99,6 +89,7 @@ const Navbar = ({ onToggleSidebar }) => {
       <div className="flex items-center space-x-3 sm:space-x-4">
         {user && (
           <>
+            <AttendanceHeaderWidget />
             <NotificationDropdown />
 
             <div className="h-6 w-px bg-gray-200 hidden sm:block" />
@@ -116,8 +107,10 @@ const Navbar = ({ onToggleSidebar }) => {
               {getRoleBadge(user.role)}
 
               <button
+                type="button"
                 onClick={logout}
-                className="p-2 text-gray-500 hover:text-red-600 hover:bg-red-50 rounded-xl transition-all"
+                aria-label="Log Out"
+                className="p-2 text-slate-700 hover:text-red-700 hover:bg-red-50 rounded-xl transition-all"
                 title="Log Out"
               >
                 <LogOut className="w-5 h-5" />

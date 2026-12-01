@@ -1,6 +1,7 @@
-// Client-side official PDF Certificate Generator
-// Builds a real, valid, printable Landscape A4 PDF using the Admin-configured Certificate Template
-// and triggers an immediate file download (`Certificate_<certNumber>.pdf`).
+import api from '../api/client';
+
+// Official PDF Certificate Downloader (Authorised Private Backend Endpoint + Offline Fallback)
+// Fetches the verified server-generated PDF from `/api/certificates/<id>/download/`.
 
 function escPdf(str) {
   return String(str || '')
@@ -19,17 +20,27 @@ function hexToRgb01(hex) {
   return `${r} ${g} ${b}`;
 }
 
-export function downloadCertificatePdf(cert) {
-  // If a real backend PDF URL is present (not '#' or mock), open it
-  if (
-    cert?.certificate_file &&
-    cert.certificate_file !== '#' &&
-    !cert.certificate_file.startsWith('mock') &&
-    cert.certificate_file.endsWith('.pdf') &&
-    cert.certificate_file.startsWith('http')
-  ) {
-    window.open(cert.certificate_file, '_blank', 'noopener,noreferrer');
-    return;
+export async function downloadCertificatePdf(cert) {
+  // Prefer the authorised private server endpoint (Rule 10: private file storage)
+  if (cert?.id) {
+    try {
+      const endpoint = cert.download_url
+        ? cert.download_url.replace(/^\/api/, '')
+        : `/certificates/${cert.id}/download/`;
+      const res = await api.get(endpoint, { responseType: 'blob' });
+      const blob = new Blob([res.data], { type: 'application/pdf' });
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Certificate_${cert.certificate_number || cert.id}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => window.URL.revokeObjectURL(url), 1000);
+      return;
+    } catch (err) {
+      console.warn('Authorised certificate PDF download failed, falling back to local preview:', err?.message);
+    }
   }
 
   let tpl = {

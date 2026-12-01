@@ -19,10 +19,20 @@ dist/
 .DS_Store
 Thumbs.db
 
-# Media uploads (optional, keep directory structure)
+# Environment secrets (keep .env.example)
+.env
+backend/.env
+frontend/.env.local
+
+# Media uploads & generated certificates (keep directory structure)
 media/project_instructions/*
 !media/project_instructions/.gitkeep
 media/project_datasets/*
 !media/project_datasets/.gitkeep
 media/project_submissions/*
 !media/project_submissions/.gitkeep
+backend/media/certificates/*
+backend/media/project_instructions/*
+backend/media/project_datasets/*
+backend/media/project_submissions/*
+backend/staticfiles/

@@ -209,6 +209,12 @@ class User(AbstractUser):
         return full_name if full_name else self.username
 
 
+class ProjectDurationUnit(models.TextChoices):
+    MONTHS = 'MONTHS', 'Months'
+    WEEKS = 'WEEKS', 'Weeks'
+    DAYS = 'DAYS', 'Days'
+
+
 class Project(models.Model):
     created_by = models.ForeignKey(
         User,
@@ -217,6 +223,12 @@ class Project(models.Model):
     )
     title = models.CharField(max_length=255)
     department = models.CharField(max_length=120, default='Data Analytics')
+    duration_value = models.PositiveIntegerField(default=1)
+    duration_unit = models.CharField(
+        max_length=20,
+        choices=ProjectDurationUnit.choices,
+        default=ProjectDurationUnit.MONTHS
+    )
     project_duration = models.CharField(max_length=60, default='1 Month')
     duration_months = models.PositiveIntegerField(default=1)
     tools_used = models.JSONField(
@@ -254,6 +266,19 @@ class Project(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    def save(self, *args, **kwargs):
+        if self.duration_value and self.duration_unit:
+            unit_label = {
+                'MONTHS': 'Month' if self.duration_value == 1 else 'Months',
+                'WEEKS': 'Week' if self.duration_value == 1 else 'Weeks',
+                'DAYS': 'Day' if self.duration_value == 1 else 'Days',
+            }.get(self.duration_unit, 'Months')
+            if not self.project_duration:
+                self.project_duration = f"{self.duration_value} {unit_label}"
+            if self.duration_unit == 'MONTHS':
+                self.duration_months = self.duration_value
+        super().save(*args, **kwargs)
+
     def __str__(self):
         return self.title
 
@@ -287,6 +312,13 @@ class ProjectAssignment(models.Model):
         related_name='mentor_assignments',
         limit_choices_to={'role': UserRole.MENTOR}
     )
+    internship_period = models.ForeignKey(
+        'InternshipPeriod',
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='project_assignments'
+    )
     assigned_date = models.DateField(default=timezone.now)
     due_date = models.DateField()
     status = models.CharField(
@@ -315,6 +347,11 @@ class ProjectAssignment(models.Model):
 
     class Meta:
         ordering = ['-assigned_date', '-id']
+        indexes = [
+            models.Index(fields=['intern', 'status'], name='idx_assign_intern_status'),
+            models.Index(fields=['mentor', 'status'], name='idx_assign_mentor_status'),
+            models.Index(fields=['due_date', 'status'], name='idx_assign_due_status'),
+        ]
 
     def update_overdue_status(self):
         if self.status not in [
@@ -426,6 +463,23 @@ class Certificate(models.Model):
         on_delete=models.CASCADE,
         related_name='certificates'
     )
+    internship_period = models.ForeignKey(
+        'InternshipPeriod',
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='certificates'
+    )
+    completed_by_mentor = models.ForeignKey(
+        User,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='mentor_completed_certificates'
+    )
+    start_date = models.DateField(null=True, blank=True)
+    end_date = models.DateField(null=True, blank=True)
+    completion_date = models.DateField(null=True, blank=True)
     status = models.CharField(
         max_length=20,
         choices=CertStatus.choices,
@@ -455,12 +509,17 @@ class Certificate(models.Model):
 
     class Meta:
         ordering = ['-request_date']
+        indexes = [
+            models.Index(fields=['intern', 'status'], name='idx_cert_intern_status'),
+            models.Index(fields=['status', 'request_date'], name='idx_cert_status_reqdate'),
+        ]
 
     def __str__(self):
         return f"Certificate {self.certificate_number or 'PENDING'} for {self.intern.username}"
 
 
 class Notification(models.Model):
+    event_id = models.CharField(max_length=150, blank=True, default='', db_index=True)
     recipient = models.ForeignKey(
         User,
         on_delete=models.CASCADE,
@@ -475,6 +534,16 @@ class Notification(models.Model):
 
     class Meta:
         ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=['recipient', 'is_read', 'created_at'], name='idx_notif_recip_read_ts'),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=['event_id', 'recipient'],
+                condition=~models.Q(event_id=''),
+                name='unique_event_recipient_notification',
+            )
+        ]
 
     def __str__(self):
         return f"[{'READ' if self.is_read else 'UNREAD'}] {self.recipient.username}: {self.title}"
@@ -495,19 +564,19 @@ class WebsiteBranding(models.Model):
 
 
 class WebsiteTheme(models.Model):
-    theme_name = models.CharField(max_length=100, default='Default Professional')
-    primary_color = models.CharField(max_length=20, default='#2563EB')
-    secondary_color = models.CharField(max_length=20, default='#4F46E5')
-    accent_color = models.CharField(max_length=20, default='#F59E0B')
-    background_color = models.CharField(max_length=20, default='#F8FAFC')
+    theme_name = models.CharField(max_length=100, default='Beat Brand Indigo')
+    primary_color = models.CharField(max_length=20, default='#4C3D9F')
+    secondary_color = models.CharField(max_length=20, default='#3B2E82')
+    accent_color = models.CharField(max_length=20, default='#7F74BA')
+    background_color = models.CharField(max_length=20, default='#F6F5FC')
     surface_color = models.CharField(max_length=20, default='#FFFFFF')
-    text_color = models.CharField(max_length=20, default='#0F172A')
-    secondary_text_color = models.CharField(max_length=20, default='#475569')
-    border_color = models.CharField(max_length=20, default='#E2E8F0')
+    text_color = models.CharField(max_length=20, default='#1A1536')
+    secondary_text_color = models.CharField(max_length=20, default='#4A436B')
+    border_color = models.CharField(max_length=20, default='#D7D3E9')
     header_color = models.CharField(max_length=20, default='#FFFFFF')
     sidebar_color = models.CharField(max_length=20, default='#FFFFFF')
-    button_color = models.CharField(max_length=20, default='#2563EB')
-    link_color = models.CharField(max_length=20, default='#2563EB')
+    button_color = models.CharField(max_length=20, default='#4C3D9F')
+    link_color = models.CharField(max_length=20, default='#4C3D9F')
     font_family = models.CharField(max_length=100, default='Sora')
     heading_font = models.CharField(max_length=100, default='Sora')
     body_font = models.CharField(max_length=100, default='Sora')
@@ -565,6 +634,7 @@ class StaffAttendance(models.Model):
         LATE = 'Late', 'Late'
         HALF_DAY = 'Half Day', 'Half Day'
         ABSENT = 'Absent', 'Absent'
+        MISSED_PUNCH_OUT = 'Missed Punch Out', 'Missed Punch Out'
 
     user = models.ForeignKey(
         User,
@@ -585,6 +655,18 @@ class StaffAttendance(models.Model):
         default=AttendanceStatus.PRESENT
     )
     notes = models.TextField(blank=True, default='')
+    is_flagged_missing_punch_out = models.BooleanField(default=False)
+    auto_closed = models.BooleanField(default=False)
+    is_manually_corrected = models.BooleanField(default=False)
+    correction_reason = models.TextField(blank=True, default='')
+    corrected_by = models.ForeignKey(
+        User,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='corrected_attendance_records'
+    )
+    corrected_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -677,6 +759,9 @@ class InternshipPeriod(models.Model):
         ONGOING = 'Ongoing', 'Ongoing'
         UNDER_REVIEW = 'Under Review', 'Under Review'
         COMPLETED = 'Completed', 'Completed'
+        CERTIFICATE_PENDING = 'Certificate Pending', 'Certificate Pending'
+        CERTIFICATE_APPROVED = 'Certificate Approved', 'Certificate Approved'
+        CERTIFICATE_REJECTED = 'Certificate Rejected', 'Certificate Rejected'
         ON_HOLD = 'On Hold', 'On Hold'
 
     intern = models.ForeignKey(
@@ -720,6 +805,13 @@ class InternshipPeriod(models.Model):
         default=PeriodStatus.NOT_STARTED
     )
     completion_date = models.DateField(null=True, blank=True)
+    completed_by_mentor = models.ForeignKey(
+        User,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='mentor_completed_periods'
+    )
     progress_percentage = models.PositiveIntegerField(default=0)
     evaluation_score = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
     evaluation_feedback = models.TextField(blank=True, default='')
@@ -746,5 +838,518 @@ class InternshipPeriod(models.Model):
 
     def __str__(self):
         return f"{self.intern.username} - {self.period_title} ({self.start_date} to {self.end_date}) [{self.status}]"
+
+
+# --- Phase 0 Canonical Domain Models & Aliases ---
+
+Department = InternDepartment
+Presentation = PresentationSchedule
+AttendanceRecord = StaffAttendance
+
+
+class SourceOption(models.Model):
+    name = models.CharField(max_length=100, unique=True)
+    code = models.CharField(max_length=50, unique=True)
+    description = models.TextField(blank=True, default='')
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'source_options'
+        ordering = ['name']
+
+    def __str__(self):
+        return f"{self.name} ({self.code})"
+
+
+class InternProfile(models.Model):
+    user = models.OneToOneField(
+        User,
+        on_delete=models.CASCADE,
+        related_name='intern_profile'
+    )
+    intern_code = models.CharField(max_length=40, unique=True)
+    department_ref = models.ForeignKey(
+        InternDepartment,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='intern_profiles'
+    )
+    source_option = models.ForeignKey(
+        SourceOption,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='intern_profiles'
+    )
+    phone = models.CharField(max_length=30, blank=True, default='')
+    phone2 = models.CharField(max_length=30, blank=True, default='')
+    address = models.TextField(blank=True, default='')
+    college = models.CharField(max_length=255, blank=True, default='')
+    education_qualification = models.CharField(max_length=255, blank=True, default='')
+    course_name = models.CharField(max_length=255, blank=True, default='')
+    course_code = models.CharField(max_length=50, blank=True, default='')
+    batch = models.CharField(max_length=100, blank=True, default='')
+    assigned_mentor = models.ForeignKey(
+        User,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='mentored_intern_profiles',
+        limit_choices_to={'role': UserRole.MENTOR}
+    )
+    hr_contact = models.ForeignKey(
+        User,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='hr_intern_profiles'
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'intern_profiles'
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"InternProfile({self.intern_code}: {self.user.username})"
+
+
+class Internship(models.Model):
+    """
+    Rule 3 & Rule 4:
+    - Internship start_date and end_date live on Internship, never on Project.
+    - Internship completion is independent of project completion; only a Mentor completes it.
+    """
+    class InternshipStatus(models.TextChoices):
+        NOT_STARTED = 'NOT_STARTED', 'Not Started'
+        ACTIVE = 'ACTIVE', 'Active / Ongoing'
+        COMPLETED = 'COMPLETED', 'Completed by Mentor'
+        CERTIFICATE_PENDING = 'CERTIFICATE_PENDING', 'Certificate Pending HR Approval'
+        CERTIFICATE_APPROVED = 'CERTIFICATE_APPROVED', 'Certificate Approved'
+        CERTIFICATE_REJECTED = 'CERTIFICATE_REJECTED', 'Certificate Rejected'
+        TERMINATED = 'TERMINATED', 'Terminated'
+
+    intern = models.OneToOneField(
+        User,
+        on_delete=models.CASCADE,
+        related_name='internship_record',
+        limit_choices_to={'role': UserRole.INTERN}
+    )
+    structure = models.ForeignKey(
+        InternshipStructure,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='internships'
+    )
+    mentor = models.ForeignKey(
+        User,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='supervised_internships',
+        limit_choices_to={'role': UserRole.MENTOR}
+    )
+    department = models.CharField(max_length=120, default='Data Analytics')
+    source = models.CharField(max_length=100, default='BEAT')
+    start_date = models.DateField(default=timezone.now)
+    end_date = models.DateField(null=True, blank=True)
+    duration_months = models.PositiveIntegerField(default=4)
+    status = models.CharField(
+        max_length=30,
+        choices=InternshipStatus.choices,
+        default=InternshipStatus.ACTIVE
+    )
+    completed_at = models.DateTimeField(null=True, blank=True)
+    completed_by = models.ForeignKey(
+        User,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='completed_internships'
+    )
+    completion_remarks = models.TextField(blank=True, default='')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'internships'
+        ordering = ['-start_date', '-id']
+
+    def __str__(self):
+        return f"Internship({self.intern.username}: {self.start_date} -> {self.end_date} [{self.status}])"
+
+
+class MentorAssignment(models.Model):
+    intern = models.ForeignKey(
+        User,
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name='mentor_assignment_records',
+        limit_choices_to={'role': UserRole.INTERN}
+    )
+    mentor = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name='received_mentor_assignments',
+        limit_choices_to={'role': UserRole.MENTOR}
+    )
+    owner_mentor = models.ForeignKey(
+        User,
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name='granted_cross_mentor_assignments',
+        limit_choices_to={'role': UserRole.MENTOR}
+    )
+    assigned_by = models.ForeignKey(
+        User,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='authored_mentor_assignments'
+    )
+    is_primary = models.BooleanField(default=True)
+    is_cross_mentor_grant = models.BooleanField(default=False)
+    active = models.BooleanField(default=True)
+    notes = models.TextField(blank=True, default='')
+    assigned_at = models.DateTimeField(auto_now_add=True)
+    revoked_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = 'mentor_assignments'
+        ordering = ['-assigned_at']
+
+    def __str__(self):
+        if self.is_cross_mentor_grant and self.owner_mentor:
+            return f"CrossMentorGrant({self.owner_mentor.username} -> {self.mentor.username})"
+        return f"MentorAssignment({self.mentor.username} -> {self.intern.username if self.intern else 'N/A'})"
+
+
+class Submission(models.Model):
+    """
+    Rule 2: Submissions are strictly append-only; never overwrite prior versions.
+    """
+    assignment = models.ForeignKey(
+        ProjectAssignment,
+        on_delete=models.CASCADE,
+        related_name='submissions'
+    )
+    submitted_by = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name='project_submissions'
+    )
+    version = models.PositiveIntegerField(default=1)
+    submission_file = models.FileField(
+        upload_to='project_submissions/',
+        null=True,
+        blank=True
+    )
+    submission_link = models.URLField(max_length=500, blank=True, default='')
+    submission_notes = models.TextField(blank=True, default='')
+    submitted_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'project_submissions'
+        ordering = ['assignment_id', '-version']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['assignment', 'version'],
+                name='unique_assignment_submission_version'
+            )
+        ]
+
+    def save(self, *args, **kwargs):
+        if not self.pk and (not self.version or Submission.objects.filter(assignment=self.assignment, version=self.version).exists()):
+            last_sub = Submission.objects.filter(assignment=self.assignment).order_by('-version').first()
+            self.version = (last_sub.version + 1) if last_sub else 1
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"Submission({self.assignment_id} v{self.version} by {self.submitted_by.username})"
+
+
+class Evaluation(models.Model):
+    class EvaluationDecision(models.TextChoices):
+        COMPLETED = 'COMPLETED', 'Approved & Completed'
+        REVISION_REQUIRED = 'REVISION_REQUIRED', 'Revision Required'
+
+    assignment = models.ForeignKey(
+        ProjectAssignment,
+        on_delete=models.CASCADE,
+        related_name='evaluations'
+    )
+    submission = models.ForeignKey(
+        Submission,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='evaluations'
+    )
+    evaluated_by = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name='conducted_evaluations'
+    )
+    score = models.DecimalField(max_digits=5, decimal_places=2)
+    feedback = models.TextField(blank=True, default='')
+    decision = models.CharField(
+        max_length=30,
+        choices=EvaluationDecision.choices,
+        default=EvaluationDecision.COMPLETED
+    )
+    evaluated_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'project_evaluations'
+        ordering = ['-evaluated_at']
+
+    def __str__(self):
+        return f"Evaluation({self.assignment_id}: {self.score}/100 [{self.decision}])"
+
+
+class MentorNote(models.Model):
+    """
+    Rule 6: Mentor notes are individual dated records; never overwritten.
+    """
+    intern = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name='mentor_notes',
+        limit_choices_to={'role': UserRole.INTERN}
+    )
+    mentor = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name='authored_mentor_notes',
+        limit_choices_to={'role': UserRole.MENTOR}
+    )
+    internship = models.ForeignKey(
+        Internship,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='mentor_notes'
+    )
+    assignment = models.ForeignKey(
+        ProjectAssignment,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='mentor_notes'
+    )
+    note_date = models.DateField(default=timezone.now)
+    content = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'mentor_notes'
+        ordering = ['-note_date', '-created_at']
+
+    def __str__(self):
+        return f"MentorNote({self.mentor.username} -> {self.intern.username} on {self.note_date})"
+
+
+class CertificateTemplate(models.Model):
+    organisation = models.CharField(max_length=180, default='Beat Education')
+    program_title = models.CharField(max_length=200, default='Data Analytics Internship Program')
+    body_text = models.TextField(default='has successfully completed the internship program')
+    signatory_name = models.CharField(max_length=150, default='Authorised Signatory')
+    signatory_title = models.CharField(max_length=150, default='Program Director')
+    accent_color = models.CharField(max_length=25, default='#4C3D9F')
+    updated_by = models.ForeignKey(
+        User,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='updated_certificate_templates'
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'certificate_templates'
+
+    def __str__(self):
+        return f"CertificateTemplate({self.organisation} - {self.program_title})"
+
+
+class CertificateRequest(models.Model):
+    """
+    Rule 5: Certificate request is auto-created only after Mentor internship completion;
+    unique per internship or per 1-month BEAT period (no duplicates).
+    """
+    class RequestStatus(models.TextChoices):
+        PENDING = 'PENDING', 'Pending HR Approval'
+        APPROVED = 'APPROVED', 'Approved'
+        REJECTED = 'REJECTED', 'Rejected'
+
+    internship = models.ForeignKey(
+        Internship,
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name='certificate_requests'
+    )
+    internship_period = models.OneToOneField(
+        InternshipPeriod,
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name='certificate_request'
+    )
+    intern = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name='certificate_requests'
+    )
+    requested_by_mentor = models.ForeignKey(
+        User,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='initiated_certificate_requests'
+    )
+    status = models.CharField(
+        max_length=20,
+        choices=RequestStatus.choices,
+        default=RequestStatus.PENDING
+    )
+    rejection_reason = models.TextField(blank=True, default='')
+    reviewed_by_hr = models.ForeignKey(
+        User,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='reviewed_certificate_requests'
+    )
+    certificate = models.OneToOneField(
+        Certificate,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='linked_request'
+    )
+    requested_at = models.DateTimeField(auto_now_add=True)
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = 'certificate_requests'
+        ordering = ['-requested_at']
+
+    def __str__(self):
+        return f"CertificateRequest({self.intern.username} - {self.status})"
+
+
+class EmailLog(models.Model):
+    """
+    Rule 8: Portal Notification and EmailLog come from the same domain event_id, de-duplicated.
+    """
+    class DeliveryStatus(models.TextChoices):
+        SENT = 'SENT', 'Sent'
+        FAILED = 'FAILED', 'Failed'
+        LOGGED = 'LOGGED', 'Logged (Dev Console)'
+
+    event_id = models.CharField(max_length=150, db_index=True)
+    recipient_user = models.ForeignKey(
+        User,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='email_logs'
+    )
+    recipient_email = models.EmailField()
+    subject = models.CharField(max_length=255)
+    body = models.TextField()
+    status = models.CharField(
+        max_length=20,
+        choices=DeliveryStatus.choices,
+        default=DeliveryStatus.SENT
+    )
+    error_message = models.TextField(blank=True, default='')
+    retry_count = models.PositiveIntegerField(default=0)
+    last_attempt_at = models.DateTimeField(null=True, blank=True)
+    sent_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'email_logs'
+        ordering = ['-sent_at']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['event_id', 'recipient_email'],
+                name='unique_event_recipient_email_log'
+            )
+        ]
+
+    def __str__(self):
+        return f"EmailLog({self.event_id} -> {self.recipient_email} [{self.status}])"
+
+
+class ActivityLog(models.Model):
+    """
+    Rule 7: Every important action writes an ActivityLog (user, action, entity, timestamp).
+    """
+    actor = models.ForeignKey(
+        User,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='activity_logs'
+    )
+    actor_username = models.CharField(max_length=150, blank=True, default='system')
+    actor_role = models.CharField(max_length=30, blank=True, default='SYSTEM')
+    action = models.CharField(max_length=120, db_index=True)
+    entity_type = models.CharField(max_length=100, db_index=True)
+    entity_id = models.CharField(max_length=100, blank=True, default='')
+    metadata = models.JSONField(default=dict, blank=True)
+    ip_address = models.CharField(max_length=64, blank=True, default='')
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        db_table = 'activity_logs'
+        ordering = ['-created_at']
+
+    def save(self, *args, **kwargs):
+        if self.actor and not self.actor_username:
+            self.actor_username = self.actor.username
+        if self.actor and (not self.actor_role or self.actor_role == 'SYSTEM'):
+            self.actor_role = self.actor.role
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"ActivityLog({self.actor_username} [{self.actor_role}] {self.action} on {self.entity_type}#{self.entity_id})"
+
+
+class SiteSetting(models.Model):
+    """
+    Canonical SiteSetting(logo) model storing swappable logo and site configuration.
+    """
+    key = models.CharField(max_length=80, unique=True, default='site_logo')
+    site_name = models.CharField(max_length=120, default='Beat Internship Portal')
+    logo = models.TextField(blank=True, default='/beat-logo.png')
+    dark_logo = models.TextField(blank=True, default='/beat-logo.png')
+    light_logo = models.TextField(blank=True, default='/beat-logo.png')
+    mobile_logo = models.TextField(blank=True, default='/beat-logo.png')
+    favicon = models.TextField(blank=True, default='/beat-logo.png')
+    value = models.JSONField(default=dict, blank=True)
+    updated_by = models.ForeignKey(
+        User,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='updated_site_settings'
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'site_settings'
+
+    def __str__(self):
+        return f"SiteSetting({self.key}: {self.site_name})"
+
 
 

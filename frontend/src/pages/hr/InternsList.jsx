@@ -23,6 +23,8 @@ const emptyInternForm = {
   full_name: '',
   email: '',
   phone: '',
+  phone2: '',
+  education_qualification: '',
   course_name: '',
   course_code: '',
   batch: 'Batch 2026-A',
@@ -73,13 +75,14 @@ const InternsList = ({ standaloneAddMode = false }) => {
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState(null);
 
-  // Filters & Pagination
+  // Filters, Sorting & Pagination
   const [searchTerm, setSearchTerm] = useState('');
   const [departmentFilter, setDepartmentFilter] = useState('ALL');
   const [sourceFilter, setSourceFilter] = useState('ALL');
   const [courseFilter, setCourseFilter] = useState('ALL');
   const [batchFilter, setBatchFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
+  const [sortBy, setSortBy] = useState('name_asc');
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
 
@@ -211,11 +214,14 @@ const InternsList = ({ standaloneAddMode = false }) => {
     const deptVal = intern.department_name || intern.department || 'Data Analytics';
     const srcVal = intern.source || 'BEAT';
     const isBeatDA = isSpecialBeatDataAnalytics(deptVal, srcVal);
+    const eduVal = intern.education_qualification || intern.course_name || intern.courseName || intern.course || '';
     setInternForm({
       full_name: fullName,
       email: intern.email || '',
       phone: intern.phone || '',
-      course_name: intern.course_name || intern.courseName || intern.course || intern.education_qualification || '',
+      phone2: intern.phone2 || '',
+      education_qualification: eduVal,
+      course_name: intern.course_name || intern.courseName || intern.course || eduVal,
       course_code: intern.course_code || intern.courseCode || '',
       batch: intern.batch || 'Batch 2026-A',
       joining_date: intern.joining_date || intern.joiningDate || intern.start_date || '',
@@ -504,8 +510,35 @@ const InternsList = ({ standaloneAddMode = false }) => {
       }
 
       return true;
+    }).sort((a, b) => {
+      const nameA = (a.full_name || a.username || '').toLowerCase();
+      const nameB = (b.full_name || b.username || '').toLowerCase();
+      const deptA = (a.department_name || a.department || '').toLowerCase();
+      const deptB = (b.department_name || b.department || '').toLowerCase();
+      const srcA = (a.source || '').toLowerCase();
+      const srcB = (b.source || '').toLowerCase();
+      const dateA = a.start_date || a.joining_date || '';
+      const dateB = b.start_date || b.joining_date || '';
+
+      switch (sortBy) {
+        case 'name_desc':
+          return nameB.localeCompare(nameA);
+        case 'dept_asc':
+          return deptA.localeCompare(deptB);
+        case 'dept_desc':
+          return deptB.localeCompare(deptA);
+        case 'source_asc':
+          return srcA.localeCompare(srcB);
+        case 'date_desc':
+          return String(dateB).localeCompare(String(dateA));
+        case 'date_asc':
+          return String(dateA).localeCompare(String(dateB));
+        case 'name_asc':
+        default:
+          return nameA.localeCompare(nameB);
+      }
     });
-  }, [interns, searchTerm, departmentFilter, sourceFilter, courseFilter, batchFilter, statusFilter]);
+  }, [interns, searchTerm, departmentFilter, sourceFilter, courseFilter, batchFilter, statusFilter, sortBy]);
 
   useEffect(() => {
     setCurrentPage(1);
@@ -668,9 +701,10 @@ const InternsList = ({ standaloneAddMode = false }) => {
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-gray-700 mb-1">Phone Number</label>
+            <label className="block text-xs font-bold text-gray-800 mb-1">Phone 1 (Primary) *</label>
             <input
               type="text"
+              required
               value={internForm.phone}
               onChange={(e) => setInternForm({ ...internForm, phone: e.target.value })}
               placeholder="+91 9847000001"
@@ -679,26 +713,54 @@ const InternsList = ({ standaloneAddMode = false }) => {
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-gray-700 mb-1">Course Name *</label>
+            <label className="block text-xs font-bold text-gray-800 mb-1">Phone 2 (Optional)</label>
             <input
               type="text"
-              required
-              value={internForm.course_name}
-              onChange={(e) => setInternForm({ ...internForm, course_name: e.target.value })}
-              placeholder="e.g. Python Full Stack Development"
+              value={internForm.phone2 || ''}
+              onChange={(e) => setInternForm({ ...internForm, phone2: e.target.value })}
+              placeholder="+91 9847000002 (Optional)"
               className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-blue-600"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-gray-700 mb-1">Course Code *</label>
+            <label className="block text-xs font-bold text-gray-800 mb-1">Educational Qualification / Course *</label>
+            <input
+              type="text"
+              required
+              value={internForm.course_name}
+              onChange={(e) =>
+                setInternForm({
+                  ...internForm,
+                  course_name: e.target.value,
+                  education_qualification: e.target.value,
+                })
+              }
+              placeholder="e.g. M.S. in Data Analytics / B.Tech CS"
+              className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-blue-600"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-gray-800 mb-1">Course Code *</label>
             <input
               type="text"
               required
               value={internForm.course_code}
               onChange={(e) => setInternForm({ ...internForm, course_code: e.target.value.toUpperCase() })}
-              placeholder="e.g. PYFS01 or DM01"
+              placeholder="e.g. DA01 or PYFS01"
               className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm font-mono uppercase focus:outline-none focus:border-blue-600"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-gray-800 mb-1">Address</label>
+            <input
+              type="text"
+              value={internForm.address || ''}
+              onChange={(e) => setInternForm({ ...internForm, address: e.target.value })}
+              placeholder="Street, City, State"
+              className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-blue-600"
             />
           </div>
 
@@ -1138,6 +1200,20 @@ const InternsList = ({ standaloneAddMode = false }) => {
                   {st}
                 </option>
               ))}
+            </select>
+
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value)}
+              title="Sort Interns (HR-20)"
+              className="flex-1 px-3 py-2 rounded-xl border border-gray-200 text-xs font-semibold bg-white text-gray-800"
+            >
+              <option value="name_asc">Sort: Name (A→Z)</option>
+              <option value="name_desc">Sort: Name (Z→A)</option>
+              <option value="dept_asc">Sort: Dept (A→Z)</option>
+              <option value="source_asc">Sort: Source</option>
+              <option value="date_desc">Sort: Newest Start</option>
+              <option value="date_asc">Sort: Oldest Start</option>
             </select>
 
             {(searchTerm || departmentFilter !== 'ALL' || sourceFilter !== 'ALL' || courseFilter !== 'ALL' || batchFilter !== 'ALL' || statusFilter !== 'ALL') && (

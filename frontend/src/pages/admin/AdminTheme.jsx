@@ -176,7 +176,7 @@ const AdminTheme = ({ initialSection = 'presets' }) => {
       setConfirmReset(false);
       updateLiveTheme(resetObj, true);
       await refreshWebsiteConfig();
-      showToast('success', 'Website theme reset to Default Professional.');
+      showToast('success', 'Website theme reset to Beat Brand Indigo.');
     } catch {
       showToast('error', 'Failed to reset theme.');
     } finally {
@@ -477,7 +477,7 @@ const AdminTheme = ({ initialSection = 'presets' }) => {
                     12-Point Brand & UI Colour Customization
                   </h2>
                   <p className="text-xs text-gray-500">
-                    Use the interactive colour picker or enter an exact HEX code (e.g., #2563EB).
+                    Use the interactive colour picker or enter an exact HEX code (e.g., #4C3D9F).
                   </p>
                 </div>
                 <span className="text-xs font-medium text-gray-500">
@@ -487,7 +487,7 @@ const AdminTheme = ({ initialSection = 'presets' }) => {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {COLOR_FIELDS.map((item) => {
-                  const val = draftTheme[item.key] || '#2563EB';
+                  const val = draftTheme[item.key] || '#4C3D9F';
                   return (
                     <div
                       key={item.key}
@@ -501,7 +501,7 @@ const AdminTheme = ({ initialSection = 'presets' }) => {
                       <div className="flex items-center space-x-2 shrink-0">
                         <input
                           type="color"
-                          value={val.startsWith('#') && val.length === 7 ? val : '#2563EB'}
+                          value={val.startsWith('#') && val.length === 7 ? val : '#4C3D9F'}
                           onChange={(e) => {
                             handleFieldChange('theme_name', 'Custom Theme');
                             handleFieldChange(item.key, e.target.value.toUpperCase());
@@ -1178,7 +1178,7 @@ const AdminTheme = ({ initialSection = 'presets' }) => {
             </h3>
             <p className="text-xs text-gray-600 leading-relaxed">
               This will discard any saved draft and restore the public website theme to{' '}
-              <strong>Default Professional</strong> (#2563EB, Sora, Light Mode).
+              <strong>Beat Brand Indigo</strong> (#4C3D9F, Sora, Light Mode).
             </p>
             <div className="flex items-center justify-end space-x-2.5 pt-2">
               <button

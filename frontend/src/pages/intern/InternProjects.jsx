@@ -262,6 +262,67 @@ const InternProjects = () => {
                   </div>
                 )}
 
+                {/* Append-Only Submission Version History (Rule 2) */}
+                {Array.isArray(a.submissions) && a.submissions.length > 0 && (
+                  <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-2 text-xs">
+                    <span className="font-bold text-slate-800 uppercase tracking-wider text-[11px] block">
+                      Submission Version History ({a.submissions.length} {a.submissions.length === 1 ? 'version' : 'versions'})
+                    </span>
+                    <div className="space-y-1.5">
+                      {a.submissions.map((sub) => (
+                        <div key={sub.id || sub.version} className="p-2.5 rounded-xl bg-white border border-slate-200 flex items-center justify-between">
+                          <div>
+                            <span className="font-mono font-bold text-blue-700 mr-2">v{sub.version}</span>
+                            <span className="text-slate-800">{sub.submission_notes || 'Submitted file deliverable'}</span>
+                          </div>
+                          <span className="text-[11px] text-slate-600">
+                            {sub.submitted_at ? new Date(sub.submitted_at).toLocaleString() : ''}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Extension Request History (Pending / Approved / Rejected) */}
+                {extensions.filter(ext => ext.assignment === a.id).length > 0 && (
+                  <div className="p-4 rounded-2xl bg-amber-50/50 border border-amber-200 space-y-2 text-xs">
+                    <span className="font-bold text-amber-900 uppercase tracking-wider text-[11px] block">
+                      Deadline Extension Requests
+                    </span>
+                    <div className="space-y-1.5">
+                      {extensions
+                        .filter(ext => ext.assignment === a.id)
+                        .map((ext) => (
+                          <div key={ext.id} className="p-2.5 rounded-xl bg-white border border-amber-200 flex items-center justify-between">
+                            <div>
+                              <span className="font-semibold text-slate-900">
+                                Requested Date: {ext.requested_date}
+                              </span>
+                              <span className="text-slate-600 ml-2">• "{ext.reason}"</span>
+                              {ext.mentor_notes && (
+                                <div className="text-[11px] text-slate-700 mt-0.5">
+                                  Mentor Notes: {ext.mentor_notes}
+                                </div>
+                              )}
+                            </div>
+                            <span
+                              className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                                ext.status === 'APPROVED'
+                                  ? 'bg-emerald-100 text-emerald-800'
+                                  : ext.status === 'REJECTED'
+                                  ? 'bg-rose-100 text-rose-800'
+                                  : 'bg-amber-100 text-amber-900'
+                              }`}
+                            >
+                              {ext.status}
+                            </span>
+                          </div>
+                        ))}
+                    </div>
+                  </div>
+                )}
+
                 {/* Action Buttons */}
                 <div className="pt-2 flex flex-wrap items-center justify-end gap-3">
                   <button

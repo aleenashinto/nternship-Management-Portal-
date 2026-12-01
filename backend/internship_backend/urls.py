@@ -8,6 +8,9 @@ urlpatterns = [
     path('api/', include('portal.urls')),
 ]
 
+# Rule 10: Private files (certificates, submissions, project instructions, datasets) are NEVER served publicly;
+# they are served exclusively via authenticated, RBAC-checked API endpoints.
 if settings.DEBUG:
-    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
     urlpatterns += static(settings.STATIC_URL, document_root=settings.STATIC_ROOT)
+    # Only public branding logos may be served from /media/branding/ in local dev
+    urlpatterns += static('/media/branding/', document_root=settings.MEDIA_ROOT / 'branding')

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, Outlet } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
+import { ToastProvider } from './context/ToastContext';
 import ProtectedRoute from './components/ProtectedRoute';
 import Navbar from './components/Navbar';
 import Sidebar from './components/Sidebar';
@@ -12,6 +13,7 @@ import ChangePassword from './pages/ChangePassword';
 
 // Shared / Common Pages
 import StaffAttendance from './pages/common/StaffAttendance';
+import NotificationCenter from './pages/common/NotificationCenter';
 
 // HR Pages
 import HRDashboard from './pages/hr/HRDashboard';
@@ -42,8 +44,10 @@ import InternCertificate from './pages/intern/InternCertificate';
 import AdminDashboard from './pages/admin/AdminDashboard';
 import AdminStaff from './pages/admin/AdminStaff';
 import AdminGrants from './pages/admin/AdminGrants';
+import AdminCatalogs from './pages/admin/AdminCatalogs';
 import AdminTemplate from './pages/admin/AdminTemplate';
 import AdminLogs from './pages/admin/AdminLogs';
+import AdminEmailLogs from './pages/admin/AdminEmailLogs';
 import AdminBranding from './pages/admin/AdminBranding';
 import AdminTheme from './pages/admin/AdminTheme';
 
@@ -51,11 +55,17 @@ const DashboardLayout = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col">
+    <div className="min-h-screen bg-[#F6F5FC] flex flex-col">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-4 focus:py-2 focus:rounded-xl focus:bg-[#4C3D9F] focus:text-white focus:font-bold"
+      >
+        Skip to main content
+      </a>
       <Navbar onToggleSidebar={() => setSidebarOpen(!sidebarOpen)} />
       <div className="flex flex-1 overflow-hidden">
         <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
-        <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
+        <main id="main-content" className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
           <div className="max-w-7xl mx-auto">
             <Outlet />
           </div>
@@ -79,8 +89,9 @@ const RootRedirect = () => {
 function App() {
   return (
     <ThemeProvider>
-      <AuthProvider>
-        <Router>
+      <ToastProvider>
+        <AuthProvider>
+          <Router>
           <Routes>
             <Route path="/login" element={<Login />} />
             <Route path="/" element={<RootRedirect />} />
@@ -93,8 +104,9 @@ function App() {
             {/* Authenticated Dashboard Routes */}
             <Route element={<ProtectedRoute />}>
               <Route element={<DashboardLayout />}>
-                {/* Universal Staff Attendance Route */}
+                {/* Universal Staff Attendance & Notification Centre Routes */}
                 <Route path="/attendance" element={<StaffAttendance />} />
+                <Route path="/notifications" element={<NotificationCenter />} />
 
                 {/* Admin Module */}
                 <Route path="/admin" element={<AdminDashboard />} />
@@ -105,7 +117,12 @@ function App() {
                 <Route path="/admin/staff" element={<AdminStaff />} />
                 <Route path="/admin/users" element={<AdminStaff />} />
                 <Route path="/admin/grants" element={<AdminGrants />} />
+                <Route path="/admin/catalogs" element={<AdminCatalogs />} />
+                <Route path="/admin/departments" element={<AdminCatalogs />} />
+                <Route path="/admin/sources" element={<AdminCatalogs />} />
                 <Route path="/admin/template" element={<AdminTemplate />} />
+                <Route path="/admin/certificates" element={<CertificatesList />} />
+                <Route path="/admin/email-logs" element={<AdminEmailLogs />} />
                 <Route path="/admin/logs" element={<AdminLogs />} />
                 <Route path="/admin/branding" element={<AdminBranding />} />
                 <Route path="/admin/theme" element={<AdminTheme initialSection="presets" />} />
@@ -127,6 +144,7 @@ function App() {
                 <Route path="/hr/programs" element={<HRDepartmentsAndPrograms initialView="programs" />} />
                 <Route path="/hr/import-history" element={<HRImportHistory />} />
                 <Route path="/hr/certificates" element={<CertificatesList />} />
+                <Route path="/hr/email-logs" element={<AdminEmailLogs />} />
 
                 {/* Mentor Module */}
                 <Route path="/mentor" element={<MentorDashboard />} />
@@ -153,8 +171,9 @@ function App() {
 
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
-        </Router>
-      </AuthProvider>
+          </Router>
+        </AuthProvider>
+      </ToastProvider>
     </ThemeProvider>
   );
 }

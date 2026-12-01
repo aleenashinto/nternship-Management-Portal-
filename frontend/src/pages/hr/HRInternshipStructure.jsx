@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import api from '../../api/client';
+import { useAuth } from '../../context/AuthContext';
 import Modal from '../../components/Modal';
 import {
   CANONICAL_DEPARTMENTS,
@@ -20,6 +21,9 @@ const emptyStructureForm = {
 };
 
 const HRInternshipStructure = () => {
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'ADMIN';
+  const canEdit = user?.role === 'ADMIN' || user?.role === 'HR';
   const [structures, setStructures] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
@@ -174,14 +178,16 @@ const HRInternshipStructure = () => {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={openAddModal}
-          className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm inline-flex items-center space-x-2"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Add Internship Structure</span>
-        </button>
+        {isAdmin && (
+          <button
+            type="button"
+            onClick={openAddModal}
+            className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm inline-flex items-center space-x-2"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Add Internship Structure</span>
+          </button>
+        )}
       </div>
 
       {/* Toast */}
@@ -263,14 +269,18 @@ const HRInternshipStructure = () => {
                   <th className="px-6 py-4">Department</th>
                   <th className="px-6 py-4">Source Rule</th>
                   <th className="px-6 py-4">Total Duration</th>
-                  <th className="px-6 py-4">Number of Projects</th>
-                  <th className="px-6 py-4">Created / Updated</th>
-                  <th className="px-6 py-4 text-right">Actions</th>
+                  <th className="px-6 py-4">Number of Projects (Planned)</th>
+                  <th className="px-6 py-4">Actual vs Planned</th>
+                  <th className="px-6 py-4">Updated</th>
+                  {canEdit && <th className="px-6 py-4 text-right">Actions</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200">
                 {filteredStructures.map((s) => {
                   const isBeatRule = isSpecialBeatDataAnalytics(s.department, s.source);
+                  const planned = Number(s.planned_projects_count ?? s.number_of_projects ?? 1);
+                  const actual = Number(s.actual_projects_count ?? 0);
+                  const ratioPct = Math.min(100, Math.round((actual / Math.max(1, planned)) * 100));
                   return (
                     <tr key={s.id} className="hover:bg-slate-50 transition-colors">
                       <td className="px-6 py-4">
@@ -292,37 +302,57 @@ const HRInternshipStructure = () => {
                       </td>
                       <td className="px-6 py-4">
                         <span className="px-3 py-1 rounded-lg font-bold text-blue-800 bg-blue-50 border border-blue-200">
-                          {s.total_duration || `${s.total_duration_months} Months`}
+                          {s.display_duration || (isBeatRule ? '4 Months (4 × 1-Month)' : s.total_duration || `${s.total_duration_months} Months`)}
                         </span>
                       </td>
                       <td className="px-6 py-4">
                         <span className="px-3 py-1 rounded-lg font-bold text-emerald-800 bg-emerald-50 border border-emerald-200">
-                          {s.number_of_projects} {s.number_of_projects === 1 ? 'Project' : 'Projects'}
+                          {planned} {planned === 1 ? 'Project' : 'Projects'}
                         </span>
+                      </td>
+                      <td className="px-6 py-4">
+                        <div className="space-y-1 min-w-[130px]">
+                          <div className="flex justify-between text-[11px] font-bold">
+                            <span className={actual >= planned ? 'text-emerald-700' : 'text-amber-700'}>
+                              {actual} / {planned} actual
+                            </span>
+                            <span className="text-slate-500">{ratioPct}%</span>
+                          </div>
+                          <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                            <div
+                              className={`h-full rounded-full ${actual >= planned ? 'bg-emerald-500' : 'bg-amber-500'}`}
+                              style={{ width: `${ratioPct}%` }}
+                            />
+                          </div>
+                        </div>
                       </td>
                       <td className="px-6 py-4 text-slate-600 whitespace-nowrap">
                         {s.updated_at ? new Date(s.updated_at).toLocaleDateString() : '2026-06-01'}
                       </td>
-                      <td className="px-6 py-4 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => openEditModal(s)}
-                            className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-blue-50 hover:bg-blue-100 text-blue-800 inline-flex items-center space-x-1"
-                          >
-                            <Pencil className="w-3.5 h-3.5" />
-                            <span>Edit</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setDeletingStructure(s)}
-                            className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-800 inline-flex items-center space-x-1"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                            <span>Delete</span>
-                          </button>
-                        </div>
-                      </td>
+                      {canEdit && (
+                        <td className="px-6 py-4 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => openEditModal(s)}
+                              className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-blue-50 hover:bg-blue-100 text-blue-800 inline-flex items-center space-x-1"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                              <span>Edit</span>
+                            </button>
+                            {isAdmin && (
+                              <button
+                                type="button"
+                                onClick={() => setDeletingStructure(s)}
+                                className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-800 inline-flex items-center space-x-1"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                                <span>Delete</span>
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      )}
                     </tr>
                   );
                 })}

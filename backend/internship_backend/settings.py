@@ -102,7 +102,10 @@ AUTH_PASSWORD_VALIDATORS = [
 ]
 
 LANGUAGE_CODE = 'en-us'
-TIME_ZONE = 'UTC'
+PORTAL_TIMEZONE = os.environ.get('PORTAL_TIMEZONE', 'Asia/Kolkata')
+TIME_ZONE = PORTAL_TIMEZONE
+CELERY_TIMEZONE = PORTAL_TIMEZONE
+CELERY_ENABLE_UTC = False
 USE_I18N = True
 USE_TZ = True
 
@@ -126,7 +129,14 @@ REST_FRAMEWORK = {
     'DEFAULT_PERMISSION_CLASSES': (
         'rest_framework.permissions.IsAuthenticated',
     ),
+    'DEFAULT_PAGINATION_CLASS': 'portal.pagination.OptionalPageNumberPagination',
+    'PAGE_SIZE': 25,
 }
+
+# Baseline Security Headers
+SECURE_CONTENT_TYPE_NOSNIFF = True
+X_FRAME_OPTIONS = 'DENY'
+SESSION_COOKIE_HTTPONLY = True
 
 # Simple JWT Configuration
 SIMPLE_JWT = {
@@ -140,3 +150,11 @@ SIMPLE_JWT = {
 # Email backend: Console logger for development & test
 EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
 DEFAULT_FROM_EMAIL = 'internships@portal.example.com'
+
+# Phase 7: Attendance Configuration Flags
+# Interns are included pending final confirmation; configurable via ATTENDANCE_ENABLED_ROLES env var.
+_raw_att_roles = os.environ.get('ATTENDANCE_ENABLED_ROLES', 'HR,MENTOR,INTERN,ADMIN')
+ATTENDANCE_ENABLED_ROLES = [r.strip().upper() for r in _raw_att_roles.split(',') if r.strip()]
+ATTENDANCE_ALLOW_MULTIPLE_SESSIONS_PER_DAY = os.environ.get('ATTENDANCE_ALLOW_MULTIPLE_SESSIONS_PER_DAY', 'true').lower() in ('1', 'true', 'yes')
+ATTENDANCE_MAX_OPEN_SESSION_HOURS = int(os.environ.get('ATTENDANCE_MAX_OPEN_SESSION_HOURS', '16'))
+ATTENDANCE_AUTO_CLOSE_FORGOTTEN_SESSIONS = os.environ.get('ATTENDANCE_AUTO_CLOSE_FORGOTTEN_SESSIONS', 'false').lower() in ('1', 'true', 'yes')

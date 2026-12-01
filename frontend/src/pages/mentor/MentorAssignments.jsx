@@ -18,9 +18,32 @@ const MentorAssignments = () => {
   const [assignForm, setAssignForm] = useState({
     project: '',
     intern: '',
+    internship_period: '',
     assigned_date: new Date().toISOString().split('T')[0],
-    due_date: new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0],
+    due_date: new Date(Date.now() + 30 * 86400000).toISOString().split('T')[0],
   });
+
+  const computeDueFromProject = (assignedDateStr, projObj) => {
+    if (!assignedDateStr) return '';
+    const d = new Date(`${assignedDateStr}T00:00:00`);
+    if (Number.isNaN(d.getTime())) return '';
+    const val = Math.max(1, parseInt(projObj?.duration_value || projObj?.duration_months || 1, 10));
+    const unit = String(projObj?.duration_unit || 'MONTHS').toUpperCase();
+    if (unit === 'DAYS') {
+      d.setDate(d.getDate() + val);
+    } else if (unit === 'WEEKS') {
+      d.setDate(d.getDate() + val * 7);
+    } else {
+      d.setMonth(d.getMonth() + val);
+      d.setDate(d.getDate() - 1);
+    }
+    return d.toISOString().split('T')[0];
+  };
+
+  const selectedInternObj = interns.find(i => String(i.id) === String(assignForm.intern));
+  const selectedInternPeriods = Array.isArray(selectedInternObj?.internship_periods)
+    ? selectedInternObj.internship_periods
+    : [];
 
   // Evaluate Modal
   const [evaluatingAssignment, setEvaluatingAssignment] = useState(null);
@@ -56,17 +79,20 @@ const MentorAssignments = () => {
   const handleCreateAssignment = async (e) => {
     e.preventDefault();
     try {
-      await api.post('/mentor/assignments/', assignForm);
+      const payload = { ...assignForm };
+      if (!payload.internship_period) delete payload.internship_period;
+      await api.post('/mentor/assignments/', payload);
       setIsAssignModalOpen(false);
       setAssignForm({
         project: '',
         intern: '',
+        internship_period: '',
         assigned_date: new Date().toISOString().split('T')[0],
-        due_date: new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0],
+        due_date: new Date(Date.now() + 30 * 86400000).toISOString().split('T')[0],
       });
       fetchData();
     } catch (err) {
-      alert('Error creating project assignment.');
+      alert(err.response?.data?.detail || 'Error creating project assignment.');
     }
   };
 
@@ -249,12 +275,19 @@ const MentorAssignments = () => {
             <select
               required
               value={assignForm.project}
-              onChange={e => setAssignForm({ ...assignForm, project: e.target.value })}
+              onChange={e => {
+                const pId = e.target.value;
+                const pObj = projects.find(p => String(p.id) === String(pId));
+                const nextDue = pObj ? computeDueFromProject(assignForm.assigned_date, pObj) : assignForm.due_date;
+                setAssignForm({ ...assignForm, project: pId, due_date: nextDue || assignForm.due_date });
+              }}
               className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm bg-white"
             >
               <option value="">-- Choose Project --</option>
               {projects.map(p => (
-                <option key={p.id} value={p.id}>{p.title}</option>
+                <option key={p.id} value={p.id}>
+                  {p.title} ({p.project_duration || '1 Month'})
+                </option>
               ))}
             </select>
           </div>
@@ -264,7 +297,7 @@ const MentorAssignments = () => {
             <select
               required
               value={assignForm.intern}
-              onChange={e => setAssignForm({ ...assignForm, intern: e.target.value })}
+              onChange={e => setAssignForm({ ...assignForm, intern: e.target.value, internship_period: '' })}
               className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm bg-white"
             >
               <option value="">-- Choose Intern --</option>
@@ -274,6 +307,39 @@ const MentorAssignments = () => {
             </select>
           </div>
 
+          {selectedInternPeriods.length > 0 && (
+            <div>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">
+                Internship / Period (Optional — validates MEN-16 period dates)
+              </label>
+              <select
+                value={assignForm.internship_period}
+                onChange={e => {
+                  const prdId = e.target.value;
+                  const prdObj = selectedInternPeriods.find(p => String(p.id) === String(prdId));
+                  if (prdObj) {
+                    setAssignForm({
+                      ...assignForm,
+                      internship_period: prdId,
+                      assigned_date: prdObj.start_date,
+                      due_date: prdObj.end_date,
+                    });
+                  } else {
+                    setAssignForm({ ...assignForm, internship_period: '' });
+                  }
+                }}
+                className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm bg-white"
+              >
+                <option value="">-- General / No Specific Period --</option>
+                {selectedInternPeriods.map(prd => (
+                  <option key={prd.id} value={prd.id}>
+                    {prd.period_title || prd.period_name} ({prd.start_date} → {prd.end_date}) [{prd.status}]
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-semibold text-gray-700 mb-1">Assigned Date *</label>
@@ -281,12 +347,17 @@ const MentorAssignments = () => {
                 type="date"
                 required
                 value={assignForm.assigned_date}
-                onChange={e => setAssignForm({ ...assignForm, assigned_date: e.target.value })}
+                onChange={e => {
+                  const nextAssigned = e.target.value;
+                  const pObj = projects.find(p => String(p.id) === String(assignForm.project));
+                  const nextDue = pObj ? computeDueFromProject(nextAssigned, pObj) : assignForm.due_date;
+                  setAssignForm({ ...assignForm, assigned_date: nextAssigned, due_date: nextDue || assignForm.due_date });
+                }}
                 className="w-full px-3 py-2 border border-gray-200 rounded-xl text-sm"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">Due Date *</label>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">Due Date (Default: Assigned + Duration) *</label>
               <input
                 type="date"
                 required

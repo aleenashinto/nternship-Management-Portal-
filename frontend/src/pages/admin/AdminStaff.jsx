@@ -11,7 +11,7 @@ const AdminStaff = () => {
   const [secret, setSecret] = useState(null);
 
   const load = () => {
-    api.get('/admin/staff').then(res => {
+    api.get('/admin/staff/').then(res => {
       const d = res.data?.results ?? res.data;
       setStaff(Array.isArray(d) ? d : []);
     });
@@ -21,7 +21,7 @@ const AdminStaff = () => {
 
   const handleCreate = async (e) => {
     e.preventDefault();
-    const res = await api.post('/admin/staff', { ...form, role });
+    const res = await api.post('/admin/staff/', { ...form, role });
     setOpenModal(false);
     setSecret({ email: form.email, password: res.data.temp_password });
     setForm({ name: '', email: '', phone: '', work_start_time: '09:00', work_end_time: '17:30' });
@@ -29,7 +29,7 @@ const AdminStaff = () => {
   };
 
   const toggleActive = async (row) => {
-    await api.patch('/admin/staff', { id: row.id, is_active: !(row.is_active ?? true) });
+    await api.patch('/admin/staff/', { id: row.id, is_active: !(row.is_active ?? true) });
     load();
   };
 

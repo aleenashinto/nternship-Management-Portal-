@@ -16,6 +16,7 @@ const MentorInterns = () => {
   const [profileLoading, setProfileLoading] = useState(false);
   const [noteInput, setNoteInput] = useState('');
   const [completingInternship, setCompletingInternship] = useState(false);
+  const [completingPeriodId, setCompletingPeriodId] = useState(null);
 
   const handleAddNote = async (e) => {
     e.preventDefault();
@@ -31,8 +32,25 @@ const MentorInterns = () => {
     try {
       await api.post(`/mentor/interns/${selectedIntern.id}/complete-internship/`, {});
       await openInternProfile(selectedIntern);
+    } catch (err) {
+      alert(err.response?.data?.detail || 'Could not complete internship.');
     } finally {
       setCompletingInternship(false);
+    }
+  };
+
+  const handleCompletePeriod = async (periodId) => {
+    if (!selectedIntern || !periodId) return;
+    setCompletingPeriodId(periodId);
+    try {
+      await api.post(`/mentor/interns/${selectedIntern.id}/complete-internship/`, {
+        period_id: periodId,
+      });
+      await openInternProfile(selectedIntern);
+    } catch (err) {
+      alert(err.response?.data?.detail || 'Could not complete internship period.');
+    } finally {
+      setCompletingPeriodId(null);
     }
   };
 
@@ -167,18 +185,30 @@ const MentorInterns = () => {
                 </span>
               </div>
               <div>
-                <span className="text-gray-400 block font-semibold mb-0.5">EDUCATIONAL QUALIFICATION</span>
+                <span className="text-gray-500 block font-semibold mb-0.5">EDUCATIONAL QUALIFICATION</span>
                 <span className="text-gray-900 font-medium">
                   {profileData.intern.education_qualification || 'N/A'}
                 </span>
               </div>
+              <div>
+                <span className="text-gray-500 block font-semibold mb-0.5">DEPARTMENT</span>
+                <span className="text-gray-900 font-bold">
+                  {profileData.intern.department_name || profileData.intern.department || 'Data Analytics'}
+                </span>
+              </div>
+              <div>
+                <span className="text-gray-500 block font-semibold mb-0.5">SOURCE & DURATION</span>
+                <span className="text-blue-700 font-bold">
+                  {profileData.intern.source || 'BEAT'} • {profileData.intern.duration || '4 Months'}
+                </span>
+              </div>
               <div className="col-span-2">
-                <span className="text-gray-400 block font-semibold mb-0.5">ADDRESS</span>
+                <span className="text-gray-500 block font-semibold mb-0.5">ADDRESS</span>
                 <span className="text-gray-900 font-medium">{profileData.intern.address || 'N/A'}</span>
               </div>
               <div className="col-span-2 flex items-center justify-between pt-2 border-t border-slate-200">
                 <div>
-                  <span className="text-gray-400 block font-semibold mb-0.5">OVERALL INTERNSHIP & CERTIFICATE STATUS</span>
+                  <span className="text-gray-500 block font-semibold mb-0.5">OVERALL INTERNSHIP & CERTIFICATE STATUS</span>
                   <span className="inline-block px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-800 font-bold text-xs">
                     {profileData.certificate ? `CERTIFICATE ${profileData.certificate.status}` : 'ONGOING INTERNSHIP'}
                   </span>
@@ -194,6 +224,70 @@ const MentorInterns = () => {
                 )}
               </div>
             </div>
+
+            {/* MEN-12 & Phase 5: Internship Periods Breakdown (4 Separate 1-Month Periods for Data Analytics + BEAT) */}
+            {Array.isArray(profileData.periods || profileData.intern?.internship_periods) &&
+              (profileData.periods || profileData.intern?.internship_periods).length > 0 && (
+                <div>
+                  <h4 className="text-sm font-bold text-gray-900 mb-2">
+                    Allocated Internship Periods ({(profileData.periods || profileData.intern?.internship_periods).length})
+                  </h4>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {(profileData.periods || profileData.intern?.internship_periods).map((prd) => {
+                      const canComplete = !['Certificate Pending', 'Certificate Approved'].includes(prd.status);
+                      return (
+                        <div
+                          key={prd.id || prd.period_number}
+                          className="p-3 rounded-xl border border-slate-200 bg-white flex flex-col justify-between gap-2 text-xs"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div>
+                              <div className="font-bold text-slate-900">
+                                {prd.period_title || prd.period_name || `Internship ${prd.period_number}`} ({prd.duration})
+                              </div>
+                              <div className="text-[11px] text-slate-600">
+                                {prd.start_date} → {prd.end_date}
+                              </div>
+                              {prd.completion_date && (
+                                <div className="text-[11px] text-emerald-700 font-medium mt-0.5">
+                                  Completed: {prd.completion_date}
+                                </div>
+                              )}
+                            </div>
+                            <span
+                              className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold shrink-0 ${
+                                prd.status === 'Completed' || prd.status === 'Certificate Approved'
+                                  ? 'bg-emerald-50 text-emerald-800'
+                                  : prd.status === 'Certificate Pending'
+                                  ? 'bg-amber-50 text-amber-800'
+                                  : prd.status === 'Certificate Rejected'
+                                  ? 'bg-rose-50 text-rose-800'
+                                  : prd.status === 'Ongoing'
+                                  ? 'bg-blue-50 text-blue-800'
+                                  : 'bg-slate-100 text-slate-700'
+                              }`}
+                            >
+                              {prd.status}
+                            </span>
+                          </div>
+                          {canComplete && prd.id && (
+                            <button
+                              type="button"
+                              onClick={() => handleCompletePeriod(prd.id)}
+                              disabled={completingPeriodId === prd.id}
+                              className="w-full py-1.5 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-semibold text-[11px] transition-colors"
+                            >
+                              {completingPeriodId === prd.id
+                                ? 'Completing Period...'
+                                : 'Mark Period Completed & Request Certificate'}
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
             {/* Immutable Dated Mentor Notes */}
             <div>
@@ -211,10 +305,10 @@ const MentorInterns = () => {
                 </button>
               </form>
               <div className="space-y-2 max-h-36 overflow-y-auto">
-                {(profileData.notes || []).length === 0 ? (
-                  <p className="text-xs text-gray-400">No mentor notes recorded yet.</p>
+                {(profileData.mentor_notes || profileData.notes || []).length === 0 ? (
+                  <p className="text-xs text-gray-500">No mentor notes recorded yet.</p>
                 ) : (
-                  (profileData.notes || []).map(n => (
+                  (profileData.mentor_notes || profileData.notes || []).map(n => (
                     <div key={n.id} className="p-2.5 rounded-xl bg-slate-50 border border-slate-100 text-xs">
                       <div className="flex justify-between text-gray-400 text-[11px]">
                         <b className="text-gray-700">{n.mentor_name}</b>

@@ -13,19 +13,19 @@ export const DEFAULT_BRANDING = {
 };
 
 export const DEFAULT_THEME = {
-  theme_name: 'Default Professional',
-  primary_color: '#2563EB',
-  secondary_color: '#4F46E5',
-  accent_color: '#F59E0B',
-  background_color: '#F8FAFC',
+  theme_name: 'Beat Brand Indigo',
+  primary_color: '#4C3D9F',
+  secondary_color: '#3B2E82',
+  accent_color: '#7F74BA',
+  background_color: '#F6F5FC',
   surface_color: '#FFFFFF',
-  text_color: '#0F172A',
-  secondary_text_color: '#475569',
-  border_color: '#E2E8F0',
+  text_color: '#1A1536',
+  secondary_text_color: '#4A436B',
+  border_color: '#D7D3E9',
   sidebar_color: '#FFFFFF',
   header_color: '#FFFFFF',
-  button_color: '#2563EB',
-  link_color: '#2563EB',
+  button_color: '#4C3D9F',
+  link_color: '#4C3D9F',
   font_family: 'Sora',
   heading_font: 'Sora',
   body_font: 'Sora',
@@ -44,20 +44,20 @@ export const DEFAULT_THEME = {
 
 export const THEME_PRESETS = [
   {
-    theme_name: 'Default Professional',
-    description: 'Clean enterprise indigo & slate palette',
-    primary_color: '#2563EB',
-    secondary_color: '#4F46E5',
-    accent_color: '#F59E0B',
-    background_color: '#F8FAFC',
+    theme_name: 'Beat Brand Indigo',
+    description: 'Signature Beat logo royal indigo (#4C3D9F) & crisp lavender-white palette',
+    primary_color: '#4C3D9F',
+    secondary_color: '#3B2E82',
+    accent_color: '#7F74BA',
+    background_color: '#F6F5FC',
     surface_color: '#FFFFFF',
-    text_color: '#0F172A',
-    secondary_text_color: '#475569',
-    border_color: '#E2E8F0',
+    text_color: '#1A1536',
+    secondary_text_color: '#4A436B',
+    border_color: '#D7D3E9',
     sidebar_color: '#FFFFFF',
     header_color: '#FFFFFF',
-    button_color: '#2563EB',
-    link_color: '#2563EB',
+    button_color: '#4C3D9F',
+    link_color: '#4C3D9F',
     font_family: 'Sora',
     heading_font: 'Sora',
     body_font: 'Sora',
@@ -206,10 +206,10 @@ export const THEME_PRESETS = [
 ];
 
 function hexToRgb(hex) {
-  const clean = (hex || '#2563EB').replace('#', '');
+  const clean = (hex || '#4C3D9F').replace('#', '');
   const full = clean.length === 3 ? clean.split('').map(c => c + c).join('') : clean;
   const num = parseInt(full, 16);
-  if (Number.isNaN(num)) return { r: 37, g: 99, b: 235 };
+  if (Number.isNaN(num)) return { r: 76, g: 61, b: 159 };
   return {
     r: (num >> 16) & 255,
     g: (num >> 8) & 255,
@@ -236,7 +236,7 @@ export function generateColorShades(hex) {
     300: mixRgb(base, white, 0.48),
     400: mixRgb(base, white, 0.26),
     500: mixRgb(base, white, 0.1),
-    600: hex || '#2563EB',
+    600: hex || '#4C3D9F',
     700: mixRgb(base, black, 0.16),
     800: mixRgb(base, black, 0.34),
     900: mixRgb(base, black, 0.52),
@@ -329,14 +329,18 @@ export const ThemeProvider = ({ children }) => {
     if (b.site_name) {
       document.title = b.site_name;
     }
-    if (b.favicon) {
+    const resolvedFavicon =
+      b.favicon && b.favicon !== '/beat-logo.png'
+        ? b.favicon
+        : b.primary_logo || b.favicon;
+    if (resolvedFavicon) {
       let link = document.querySelector("link[rel~='icon']");
       if (!link) {
         link = document.createElement('link');
         link.rel = 'icon';
         document.head.appendChild(link);
       }
-      link.href = b.favicon;
+      link.href = resolvedFavicon;
     }
   }, []);
 
@@ -344,7 +348,12 @@ export const ThemeProvider = ({ children }) => {
     try {
       const res = await client.get('/public/website-config/');
       const fetchedBranding = res.data?.branding || DEFAULT_BRANDING;
-      const fetchedTheme = res.data?.theme || DEFAULT_THEME;
+      const rawTheme = res.data?.theme || DEFAULT_THEME;
+      // Automatically upgrade untouched legacy Default Professional (#2563EB) records to Beat Brand Indigo (#4C3D9F)
+      const isLegacyDefault =
+        rawTheme.theme_name === 'Default Professional' &&
+        String(rawTheme.primary_color || '').toUpperCase() === '#2563EB';
+      const fetchedTheme = isLegacyDefault ? { ...rawTheme, ...DEFAULT_THEME } : rawTheme;
       setBranding(fetchedBranding);
       setPublishedTheme(fetchedTheme);
       setActiveTheme(fetchedTheme);

@@ -23,6 +23,8 @@ const MentorProjects = () => {
   const [form, setForm] = useState({
     title: '',
     department: 'Data Analytics',
+    duration_value: 1,
+    duration_unit: 'MONTHS',
     project_duration: '1 Month',
     duration_months: 1,
     tools_used: [],
@@ -49,11 +51,21 @@ const MentorProjects = () => {
     fetchProjects();
   }, []);
 
+  const formatDurationLabel = (val, unit) => {
+    const v = Math.max(1, parseInt(val, 10) || 1);
+    const u = String(unit || 'MONTHS').toUpperCase();
+    if (u === 'DAYS') return `${v} ${v === 1 ? 'Day' : 'Days'}`;
+    if (u === 'WEEKS') return `${v} ${v === 1 ? 'Week' : 'Weeks'}`;
+    return `${v} ${v === 1 ? 'Month' : 'Months'}`;
+  };
+
   const openCreateModal = () => {
     setEditingProject(null);
     setForm({
       title: '',
       department: 'Data Analytics',
+      duration_value: 1,
+      duration_unit: 'MONTHS',
       project_duration: '1 Month',
       duration_months: 1,
       tools_used: ['Python', 'SQL'],
@@ -71,6 +83,8 @@ const MentorProjects = () => {
     setForm({
       title: proj.title,
       department: proj.department || 'Data Analytics',
+      duration_value: proj.duration_value || proj.duration_months || 1,
+      duration_unit: proj.duration_unit || 'MONTHS',
       project_duration: proj.project_duration || '1 Month',
       duration_months: proj.duration_months || 1,
       tools_used: proj.tools_used || [],
@@ -97,11 +111,14 @@ const MentorProjects = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     try {
+      const durLabel = formatDurationLabel(form.duration_value, form.duration_unit);
       const formData = new FormData();
       formData.append('title', form.title);
       formData.append('department', form.department || 'Data Analytics');
-      formData.append('project_duration', form.project_duration || '1 Month');
-      formData.append('duration_months', String(parseInt(form.project_duration, 10) || 1));
+      formData.append('duration_value', String(form.duration_value || 1));
+      formData.append('duration_unit', form.duration_unit || 'MONTHS');
+      formData.append('project_duration', durLabel);
+      formData.append('duration_months', String(form.duration_unit === 'MONTHS' ? (form.duration_value || 1) : 1));
       formData.append('instructions', form.instructions);
       formData.append('data_source_type', form.data_source_type);
       formData.append('data_source_description', form.data_source_description);
@@ -387,16 +404,41 @@ const MentorProjects = () => {
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-slate-800 mb-1">Project Duration *</label>
-              <select
-                value={form.project_duration}
-                onChange={e => setForm({ ...form, project_duration: e.target.value })}
-                className="w-full px-3 py-2.5 border border-slate-300 rounded-xl text-sm font-semibold text-slate-900 bg-white"
-              >
-                {DURATION_OPTIONS.map(dur => (
-                  <option key={dur} value={dur}>{dur}</option>
-                ))}
-              </select>
+              <label className="block text-xs font-bold text-slate-800 mb-1">Project Duration (Number + Unit) *</label>
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  type="number"
+                  min={1}
+                  max={365}
+                  required
+                  value={form.duration_value}
+                  onChange={e => {
+                    const v = Math.max(1, parseInt(e.target.value, 10) || 1);
+                    setForm({
+                      ...form,
+                      duration_value: v,
+                      project_duration: formatDurationLabel(v, form.duration_unit),
+                    });
+                  }}
+                  className="w-full px-3 py-2.5 border border-slate-300 rounded-xl text-sm font-bold text-slate-900 bg-white"
+                />
+                <select
+                  value={form.duration_unit}
+                  onChange={e => {
+                    const u = e.target.value;
+                    setForm({
+                      ...form,
+                      duration_unit: u,
+                      project_duration: formatDurationLabel(form.duration_value, u),
+                    });
+                  }}
+                  className="w-full px-3 py-2.5 border border-slate-300 rounded-xl text-sm font-semibold text-slate-900 bg-white"
+                >
+                  <option value="DAYS">Days</option>
+                  <option value="WEEKS">Weeks</option>
+                  <option value="MONTHS">Months</option>
+                </select>
+              </div>
             </div>
           </div>
 

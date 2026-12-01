@@ -1,18 +1,17 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { useTheme } from '../context/ThemeContext';
+import Logo from './Logo';
 import {
   LayoutDashboard, Users, UserCheck, Award, FolderKanban,
   FileCheck2, Clock, Calendar, GraduationCap, FileText,
   Image as ImageIcon, Palette, Type, Sliders,
   UserPlus, Upload, Building2, BookOpen, History,
-  Fingerprint, Layers
+  Fingerprint, Layers, Bell, Mail
 } from 'lucide-react';
 
 const Sidebar = ({ isOpen, onClose }) => {
   const { user } = useAuth();
-  const { branding } = useTheme();
   if (!user) return null;
 
   const role = user.role || (window.location.pathname.startsWith('/admin') ? 'ADMIN' : window.location.pathname.startsWith('/mentor') ? 'MENTOR' : window.location.pathname.startsWith('/intern') ? 'INTERN' : 'HR');
@@ -25,6 +24,8 @@ const Sidebar = ({ isOpen, onClose }) => {
     { to: '/hr/projects', label: 'Projects & Duration', icon: FolderKanban },
     { to: '/hr/mentors', label: 'Mentor Accounts', icon: UserCheck },
     { to: '/hr/certificates', label: 'Certificate Approvals', icon: Award },
+    { to: '/hr/email-logs', label: 'Email Delivery Logs', icon: Mail },
+    { to: '/notifications', label: 'Notification Centre', icon: Bell },
   ];
 
   const hrManagementLinks = [
@@ -51,6 +52,7 @@ const Sidebar = ({ isOpen, onClose }) => {
     { to: '/mentor/assignments', label: 'Project Assignments & Eval', icon: FileCheck2 },
     { to: '/mentor/extensions', label: 'Extension Requests', icon: Clock },
     { to: '/mentor/presentations', label: 'Presentation Schedules', icon: Calendar },
+    { to: '/notifications', label: 'Notification Centre', icon: Bell },
   ];
 
   const internLinks = [
@@ -60,16 +62,21 @@ const Sidebar = ({ isOpen, onClose }) => {
     { to: '/intern/projects', label: 'Assigned Projects', icon: FolderKanban },
     { to: '/intern/presentations', label: 'My Presentations', icon: Calendar },
     { to: '/intern/certificate', label: 'My Certificate', icon: Award },
+    { to: '/notifications', label: 'Notification Centre', icon: Bell },
   ];
 
   const adminLinks = [
     { to: '/admin/dashboard', label: 'Admin Dashboard', icon: LayoutDashboard },
-    { to: '/admin/attendance', label: 'Staff Attendance', icon: Fingerprint },
-    { to: '/admin/structures', label: 'Internship Structure', icon: Layers },
-    { to: '/admin/periods', label: 'Internship Periods', icon: Calendar },
     { to: '/admin/staff', label: 'HR & Mentor Accounts', icon: UserCheck },
     { to: '/admin/grants', label: 'Cross-Mentor Grants', icon: Users },
+    { to: '/admin/catalogs', label: 'Departments & Sources', icon: Building2 },
+    { to: '/admin/structures', label: 'Internship Structure', icon: Layers },
+    { to: '/admin/periods', label: 'Internship Periods', icon: Calendar },
+    { to: '/admin/attendance', label: 'Staff Attendance', icon: Fingerprint },
     { to: '/admin/template', label: 'Certificate Template', icon: FileText },
+    { to: '/admin/certificates', label: 'Certificate Records', icon: Award },
+    { to: '/admin/email-logs', label: 'Email Delivery Logs', icon: Mail },
+    { to: '/notifications', label: 'Notification Centre', icon: Bell },
     { to: '/admin/logs', label: 'Activity Audit Logs', icon: Clock },
   ];
 
@@ -104,8 +111,8 @@ const Sidebar = ({ isOpen, onClose }) => {
   const navClass = ({ isActive }) =>
     `flex items-center space-x-3 px-3.5 py-2.5 rounded-xl font-semibold text-sm transition-all ${
       isActive
-        ? 'bg-blue-600 text-white shadow-sm shadow-blue-500/30'
-        : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
+        ? 'bg-[#4C3D9F] text-white shadow-sm shadow-[#4C3D9F]/30'
+        : 'text-[#261F47] hover:bg-[#ECEAF7] hover:text-[#4C3D9F]'
     }`;
 
   return (
@@ -119,38 +126,31 @@ const Sidebar = ({ isOpen, onClose }) => {
       )}
 
       <aside
-        className={`fixed lg:static top-16 bottom-0 left-0 w-64 bg-white border-r border-gray-200 z-40 transition-transform duration-200 ease-in-out overflow-y-auto ${
+        className={`fixed lg:static top-16 bottom-0 left-0 w-64 bg-white border-r border-[#D7D3E9] z-40 transition-transform duration-200 ease-in-out overflow-y-auto ${
           isOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
         }`}
         style={{
           backgroundColor: 'var(--color-sidebar, #ffffff)',
-          borderColor: 'var(--color-border, #e2e8f0)',
+          borderColor: 'var(--color-border, #D7D3E9)',
           width: 'var(--sidebar-width, 256px)',
         }}
       >
         <div className="p-4 space-y-5">
           {/* Brand Logo Header in Sidebar */}
-          <div className="px-3 py-2.5 rounded-2xl bg-slate-50 border border-slate-200/80 flex items-center space-x-3">
-            <img
-              src={branding?.primary_logo || '/beat-logo.png'}
-              alt={branding?.site_name || 'Beat'}
-              className="h-7 w-auto object-contain shrink-0"
+          <div className="px-3 py-2.5 rounded-2xl bg-[#F6F5FC] border border-[#D7D3E9]">
+            <Logo
+              variant="auto"
+              size="sm"
+              showTitle={true}
+              subtitle={`${role} Workspace`}
             />
-            <div className="min-w-0">
-              <span className="text-xs font-bold text-slate-900 block truncate">
-                {branding?.site_name || 'Internship Portal'}
-              </span>
-              <span className="text-[10px] font-semibold text-slate-600 uppercase tracking-wider block">
-                {role} Workspace
-              </span>
-            </div>
           </div>
 
           <div className="space-y-1">
             {getLinks().map((item, idx) => {
               if (item.header) {
                 return (
-                  <div key={idx} className="pt-4 pb-1 px-3 text-[11px] font-bold tracking-wider text-slate-500 uppercase">
+                  <div key={idx} className="pt-4 pb-1 px-3 text-[11px] font-bold tracking-wider text-[#4A436B] uppercase">
                     {item.header}
                   </div>
                 );
@@ -171,15 +171,15 @@ const Sidebar = ({ isOpen, onClose }) => {
             })}
           </div>
 
-          <div className="pt-4 border-t border-gray-100 px-3">
-            <div className="bg-slate-50 rounded-xl p-3 border border-slate-200">
-              <span className="text-[11px] font-bold text-slate-600 uppercase tracking-wide block mb-1">
+          <div className="pt-4 border-t border-[#ECEAF7] px-3">
+            <div className="bg-[#F6F5FC] rounded-xl p-3 border border-[#D7D3E9]">
+              <span className="text-[11px] font-bold text-[#4C3D9F] uppercase tracking-wide block mb-1">
                 Active Session
               </span>
-              <p className="text-xs font-bold text-slate-900 truncate">
+              <p className="text-xs font-bold text-[#1A1536] truncate">
                 {user.full_name || user.username}
               </p>
-              <p className="text-[11px] font-semibold text-slate-600 capitalize">
+              <p className="text-[11px] font-semibold text-[#4A436B] capitalize">
                 Role: {role.toLowerCase()}
               </p>
             </div>

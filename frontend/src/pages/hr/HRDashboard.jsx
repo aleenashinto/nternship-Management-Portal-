@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../../api/client';
 import Modal from '../../components/Modal';
+import { DonutChart, HorizontalBarChart, AttendanceTodayStrip } from '../../components/DashboardCharts';
 import {
   Users, UserCheck, Award, FolderKanban, CheckCircle2, Clock,
   AlertTriangle, UserX, PlusCircle, Check, X, FileText, ArrowRight,
@@ -133,21 +134,22 @@ const HRDashboard = () => {
         <div className="flex flex-wrap items-center gap-2.5">
           <Link
             to="/hr/interns/import"
-            className="inline-flex items-center space-x-2 px-4 py-2.5 rounded-xl text-sm font-medium text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 transition-colors"
+            className="inline-flex items-center space-x-2 px-4 py-2.5 rounded-xl text-sm font-semibold text-[#4C3D9F] bg-[#F6F5FC] hover:bg-[#ECEAF7] border border-[#BAB4DA] transition-colors"
           >
             <FileText className="w-4 h-4" />
             <span>Import CSV / Excel</span>
           </Link>
           <button
+            type="button"
             onClick={() => setIsMentorModalOpen(true)}
-            className="inline-flex items-center space-x-2 px-4 py-2.5 rounded-xl text-sm font-medium text-blue-700 bg-blue-50 hover:bg-blue-100 transition-colors"
+            className="inline-flex items-center space-x-2 px-4 py-2.5 rounded-xl text-sm font-semibold text-[#3B2E82] bg-[#ECEAF7] hover:bg-[#D7D3E9] border border-[#D7D3E9] transition-colors"
           >
             <UserCheck className="w-4 h-4" />
             <span>Create Mentor</span>
           </button>
           <Link
             to="/hr/interns/add"
-            className="inline-flex items-center space-x-2 px-4 py-2.5 rounded-xl text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 transition-colors shadow-sm shadow-blue-500/20"
+            className="inline-flex items-center space-x-2 px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-[#4C3D9F] hover:bg-[#3B2E82] transition-colors shadow-sm shadow-[#4C3D9F]/25"
           >
             <PlusCircle className="w-4 h-4" />
             <span>Add Intern</span>
@@ -282,6 +284,50 @@ const HRDashboard = () => {
         </div>
       </div>
 
+      {/* Phase 8: Today's Attendance Summary & Analytics Charts */}
+      <AttendanceTodayStrip attendance={data?.attendance_today} title="Today's Attendance Summary" />
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <DonutChart
+          title="Project Completion & Status Breakdown"
+          subtitle={`Completion Rate: ${data?.completion_stats?.assignments_completion_rate ?? 0}%`}
+          data={data?.status_breakdown || []}
+          centerLabel="Assignments"
+        />
+        <HorizontalBarChart
+          title="Mentor-Wise Intern Distribution"
+          subtitle="Current intern load across Mentors"
+          items={(data?.mentor_distribution || []).map((m) => ({
+            label: m.mentor_name,
+            value: m.intern_count,
+            meta: `${m.completed_projects} completed`,
+          }))}
+          valueSuffix=" interns"
+        />
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <HorizontalBarChart
+          title="Department Breakdown"
+          subtitle="Intern counts across departments"
+          items={(data?.department_breakdown || []).map((d) => ({
+            label: d.department,
+            value: d.intern_count,
+            meta: `${d.active_count} active`,
+          }))}
+          valueSuffix=" interns"
+        />
+        <DonutChart
+          title="Source Breakdown"
+          subtitle="Intake distribution (Direct DatGUC vs BEAT)"
+          data={(data?.source_breakdown || []).map((s) => ({
+            name: s.source,
+            value: s.intern_count,
+          }))}
+          centerLabel="Interns"
+        />
+      </div>
+
       {/* Added Mentors Table directly on HR Dashboard */}
       <div className="bg-white rounded-2xl border border-gray-100 shadow-xs overflow-hidden">
         <div className="p-6 border-b border-gray-100 flex items-center justify-between">
@@ -296,15 +342,16 @@ const HRDashboard = () => {
           </div>
           <div className="flex items-center space-x-3">
             <button
+              type="button"
               onClick={() => setIsMentorModalOpen(true)}
-              className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700"
+              className="inline-flex items-center space-x-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#4C3D9F] text-white hover:bg-[#3B2E82] shadow-xs transition-colors"
             >
               <PlusCircle className="w-3.5 h-3.5" />
-              <span>+ Add Mentor</span>
+              <span>Add Mentor</span>
             </button>
             <Link
               to="/hr/mentors"
-              className="text-xs font-semibold text-blue-600 hover:text-blue-700 flex items-center"
+              className="text-xs font-semibold text-[#4C3D9F] hover:text-[#3B2E82] flex items-center"
             >
               <span>Manage Mentors (Edit / Delete)</span>
               <ArrowRight className="w-3.5 h-3.5 ml-1" />
@@ -428,15 +475,17 @@ const HRDashboard = () => {
                     </td>
                     <td className="px-6 py-4 text-right space-x-2">
                       <button
+                        type="button"
                         onClick={() => handleApproveCert(cert.id)}
-                        className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition-colors"
+                        className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#4C3D9F] hover:bg-[#3B2E82] text-white shadow-xs transition-colors"
                       >
                         <Check className="w-3.5 h-3.5" />
                         <span>Approve & Issue PDF</span>
                       </button>
                       <button
+                        type="button"
                         onClick={() => setRejectModalCert(cert)}
-                        className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-rose-50 hover:bg-rose-100 text-rose-700 transition-colors"
+                        className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#F6F5FC] hover:bg-rose-50 text-rose-700 border border-[#D7D3E9] hover:border-rose-300 transition-colors"
                       >
                         <X className="w-3.5 h-3.5" />
                         <span>Reject</span>
@@ -559,7 +608,7 @@ const HRDashboard = () => {
             </button>
             <button
               type="submit"
-              className="px-4 py-2 bg-blue-600 text-white rounded-xl text-sm font-medium hover:bg-blue-700"
+              className="px-4 py-2 bg-[#4C3D9F] text-white rounded-xl text-sm font-semibold hover:bg-[#3B2E82] transition-colors"
             >
               Save Mentor
             </button>
@@ -718,7 +767,7 @@ const HRDashboard = () => {
             </button>
             <button
               type="submit"
-              className="px-4 py-2 bg-blue-600 text-white rounded-xl text-sm font-medium hover:bg-blue-700"
+              className="px-4 py-2 bg-[#4C3D9F] text-white rounded-xl text-sm font-semibold hover:bg-[#3B2E82] transition-colors"
             >
               Register Intern
             </button>

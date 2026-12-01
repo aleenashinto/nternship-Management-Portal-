@@ -94,8 +94,9 @@ const CertificatesList = () => {
               <thead className="bg-slate-50 text-gray-500 text-xs font-semibold uppercase tracking-wider border-b border-gray-100">
                 <tr>
                   <th className="px-6 py-4">Intern</th>
+                  <th className="px-6 py-4">Internship Period & Dates</th>
                   <th className="px-6 py-4">Status & Certificate #</th>
-                  <th className="px-6 py-4">Completed Projects</th>
+                  <th className="px-6 py-4">Mentor & Projects</th>
                   <th className="px-6 py-4">Request Date</th>
                   <th className="px-6 py-4">Approval Details</th>
                   <th className="px-6 py-4 text-right">Actions</th>
@@ -107,6 +108,17 @@ const CertificatesList = () => {
                     <td className="px-6 py-4">
                       <div className="font-semibold text-gray-900">{cert.intern_name}</div>
                       <div className="text-xs text-gray-400 font-mono">{cert.intern_email}</div>
+                    </td>
+
+                    <td className="px-6 py-4">
+                      <div className="font-semibold text-gray-900 text-xs">
+                        {cert.period_title || 'Full Internship'}
+                      </div>
+                      <div className="text-[11px] text-gray-500 mt-0.5">
+                        {cert.start_date && cert.end_date
+                          ? `${cert.start_date} → ${cert.end_date}`
+                          : 'Dates recorded on profile'}
+                      </div>
                     </td>
 
                     <td className="px-6 py-4">
@@ -138,8 +150,9 @@ const CertificatesList = () => {
                       )}
                     </td>
 
-                    <td className="px-6 py-4 text-xs font-medium text-gray-700">
-                      {cert.completed_projects_count} verified projects
+                    <td className="px-6 py-4 text-xs text-gray-700">
+                      <div className="font-medium">{cert.completed_by_mentor_name || 'Mentor Verified'}</div>
+                      <div className="text-[11px] text-gray-500">{cert.completed_projects_count} verified projects</div>
                     </td>
 
                     <td className="px-6 py-4 text-xs text-gray-500">

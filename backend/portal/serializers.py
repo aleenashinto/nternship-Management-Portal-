@@ -6,13 +6,15 @@ from .models import (
     ExtensionRequest, PresentationSchedule, Certificate, Notification,
     WebsiteBranding, WebsiteTheme, InternDepartment, InternshipProgram,
     ImportHistory, InternStatusChoices,
-    StaffAttendance, InternshipStructure, InternshipPeriod
+    StaffAttendance, InternshipStructure, InternshipPeriod,
+    SourceOption, Submission, Evaluation, MentorNote, EmailLog
 )
 from .intern_import_service import (
     generate_unique_intern_username,
     generate_temporary_password,
     is_special_beat_data_analytics,
     allocate_internship_periods_for_intern,
+    can_regenerate_periods_for_intern,
 )
 
 
@@ -109,7 +111,7 @@ class UserSerializer(serializers.ModelSerializer):
             'hr_contact', 'hr_contact_id', 'hr_contact_name',
             'status', 'intern_status', 'profile_photo',
             'must_change_password', 'mustChangePassword',
-            'is_active_intern', 'created_by',
+            'is_active', 'is_active_intern', 'created_by',
             'date_joined', 'created_at', 'createdAt', 'updated_at', 'updatedAt'
         ]
         read_only_fields = ['id', 'role', 'date_joined', 'created_at', 'createdAt', 'updated_at', 'updatedAt', 'mustChangePassword']
@@ -179,6 +181,14 @@ class UserSerializer(serializers.ModelSerializer):
 
         dept = validated_data.get('department', instance.department)
         src = validated_data.get('source', instance.source)
+        if instance.role == UserRole.INTERN:
+            dept_changed = (dept or '').strip().lower() != (instance.department or '').strip().lower()
+            src_changed = (src or '').strip().lower() != (instance.source or '').strip().lower()
+            if dept_changed or src_changed:
+                allowed, reason = can_regenerate_periods_for_intern(instance)
+                if not allowed:
+                    raise serializers.ValidationError({'detail': reason})
+
         if instance.role == UserRole.INTERN and is_special_beat_data_analytics(dept, src):
             dur = (validated_data.get('duration') or validated_data.get('internship_duration') or '').strip()
             if dur and dur.lower() not in ('4 months', '4 month', '4', '16 weeks', '12 weeks'):
@@ -193,7 +203,10 @@ class UserSerializer(serializers.ModelSerializer):
             user.set_password(password)
             user.save(update_fields=['password'])
         if user.role == UserRole.INTERN:
-            allocate_internship_periods_for_intern(user)
+            try:
+                allocate_internship_periods_for_intern(user)
+            except ValueError as e:
+                raise serializers.ValidationError({'detail': str(e)})
         return user
 
     def get_assigned_mentor_name(self, obj):
@@ -370,7 +383,8 @@ class ProjectSerializer(serializers.ModelSerializer):
     class Meta:
         model = Project
         fields = [
-            'id', 'title', 'department', 'project_duration', 'duration_months',
+            'id', 'title', 'department', 'duration_value', 'duration_unit',
+            'project_duration', 'duration_months',
             'tools_used', 'instructions', 'description', 'instruction_pdf',
             'data_source_type', 'data_source_description', 'data_source_file',
             'created_by', 'created_by_name', 'active_assignments_count',
@@ -380,7 +394,31 @@ class ProjectSerializer(serializers.ModelSerializer):
         extra_kwargs = {
             'instructions': {'required': False, 'allow_blank': True},
             'tools_used': {'required': False},
+            'project_duration': {'required': False, 'allow_blank': True},
         }
+
+    def validate_instruction_pdf(self, value):
+        if value:
+            ext = value.name.rsplit('.', 1)[-1].lower() if '.' in value.name else ''
+            if ext != 'pdf':
+                raise serializers.ValidationError('Instruction Document must be a PDF file (.pdf only).')
+            if getattr(value, 'size', 0) > 25 * 1024 * 1024:
+                raise serializers.ValidationError('Instruction PDF exceeds the 25 MB size limit.')
+            head = value.read(5)
+            value.seek(0)
+            if not head.startswith(b'%PDF'):
+                raise serializers.ValidationError('Uploaded file does not have a valid PDF signature (%PDF).')
+        return value
+
+    def validate_data_source_file(self, value):
+        if value:
+            blocked_exts = {'exe', 'bat', 'cmd', 'sh', 'ps1', 'js', 'mjs', 'html', 'htm', 'php', 'dll', 'vbs'}
+            ext = value.name.rsplit('.', 1)[-1].lower() if '.' in value.name else ''
+            if ext in blocked_exts:
+                raise serializers.ValidationError(f'File type .{ext} is not permitted for security reasons.')
+            if getattr(value, 'size', 0) > 25 * 1024 * 1024:
+                raise serializers.ValidationError('Dataset file exceeds the 25 MB size limit.')
+        return value
 
     def validate(self, attrs):
         desc = attrs.pop('description', '')
@@ -390,19 +428,96 @@ class ProjectSerializer(serializers.ModelSerializer):
             attrs['instructions'] = 'Complete project milestones and submit analytics deliverable.'
         if not attrs.get('tools_used') and not self.instance:
             attrs['tools_used'] = ['Python', 'SQL', 'Power BI']
+
+        dur_val = attrs.get('duration_value')
+        dur_unit = attrs.get('duration_unit')
+        if dur_val and dur_unit:
+            unit_label = {
+                'MONTHS': 'Month' if dur_val == 1 else 'Months',
+                'WEEKS': 'Week' if dur_val == 1 else 'Weeks',
+                'DAYS': 'Day' if dur_val == 1 else 'Days',
+            }.get(str(dur_unit).upper(), 'Months')
+            attrs['project_duration'] = f"{dur_val} {unit_label}"
+            if str(dur_unit).upper() == 'MONTHS':
+                attrs['duration_months'] = dur_val
+        elif attrs.get('project_duration'):
+            m = re.match(r'^(\d+)\s*(month|months|week|weeks|day|days)', str(attrs['project_duration']).strip(), re.I)
+            if m:
+                num = int(m.group(1))
+                u_str = m.group(2).lower()
+                attrs['duration_value'] = num
+                if 'week' in u_str:
+                    attrs['duration_unit'] = 'WEEKS'
+                elif 'day' in u_str:
+                    attrs['duration_unit'] = 'DAYS'
+                else:
+                    attrs['duration_unit'] = 'MONTHS'
+                    attrs['duration_months'] = num
+
         return attrs
 
     def validate_project_duration(self, value):
         v = (value or '').strip()
-        if not v:
-            raise serializers.ValidationError('Project Duration is required.')
-        return v
+        return v or '1 Month'
 
     def get_created_by_name(self, obj):
         return obj.created_by.get_full_name() or obj.created_by.username
 
     def get_active_assignments_count(self, obj):
+        if hasattr(obj, '_prefetched_objects_cache') and 'assignments' in obj._prefetched_objects_cache:
+            return len(obj._prefetched_objects_cache['assignments'])
         return obj.assignments.count()
+
+
+class SubmissionSerializer(serializers.ModelSerializer):
+    submitted_by_name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Submission
+        fields = [
+            'id', 'assignment', 'version', 'submitted_by', 'submitted_by_name',
+            'submission_file', 'submission_link', 'submission_notes', 'submitted_at'
+        ]
+        read_only_fields = ['id', 'version', 'submitted_by', 'submitted_at']
+
+    def get_submitted_by_name(self, obj):
+        return obj.submitted_by.get_full_name() or obj.submitted_by.username
+
+
+class EvaluationSerializer(serializers.ModelSerializer):
+    evaluated_by_name = serializers.SerializerMethodField()
+    submission_version = serializers.IntegerField(source='submission.version', read_only=True, default=None)
+
+    class Meta:
+        model = Evaluation
+        fields = [
+            'id', 'assignment', 'submission', 'submission_version',
+            'evaluated_by', 'evaluated_by_name', 'score', 'feedback',
+            'decision', 'evaluated_at'
+        ]
+        read_only_fields = ['id', 'evaluated_by', 'evaluated_at']
+
+    def get_evaluated_by_name(self, obj):
+        return obj.evaluated_by.get_full_name() or obj.evaluated_by.username
+
+
+class MentorNoteSerializer(serializers.ModelSerializer):
+    mentor_name = serializers.SerializerMethodField()
+    intern_name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = MentorNote
+        fields = [
+            'id', 'intern', 'intern_name', 'mentor', 'mentor_name',
+            'internship', 'assignment', 'note_date', 'content', 'created_at'
+        ]
+        read_only_fields = ['id', 'mentor', 'created_at']
+
+    def get_mentor_name(self, obj):
+        return obj.mentor.get_full_name() or obj.mentor.username
+
+    def get_intern_name(self, obj):
+        return obj.intern.get_full_name() or obj.intern.username
 
 
 class ProjectAssignmentSerializer(serializers.ModelSerializer):
@@ -411,6 +526,10 @@ class ProjectAssignmentSerializer(serializers.ModelSerializer):
     intern_name = serializers.SerializerMethodField()
     intern_email = serializers.EmailField(source='intern.email', read_only=True)
     mentor_name = serializers.SerializerMethodField()
+    internship_period_title = serializers.CharField(source='internship_period.period_title', read_only=True, default=None)
+    submissions = SubmissionSerializer(many=True, read_only=True)
+    evaluations = EvaluationSerializer(many=True, read_only=True)
+    submission_versions_count = serializers.SerializerMethodField()
 
     class Meta:
         model = ProjectAssignment
@@ -418,15 +537,22 @@ class ProjectAssignmentSerializer(serializers.ModelSerializer):
             'id', 'project', 'project_title', 'project_details',
             'intern', 'intern_name', 'intern_email',
             'mentor', 'mentor_name',
+            'internship_period', 'internship_period_title',
             'assigned_date', 'due_date', 'status',
             'submission_file', 'submission_notes', 'submitted_at',
             'score', 'evaluation_notes', 'evaluated_at',
+            'submissions', 'evaluations', 'submission_versions_count',
             'created_at', 'updated_at'
         ]
         read_only_fields = [
             'id', 'mentor', 'submitted_at', 'evaluated_at',
             'created_at', 'updated_at'
         ]
+
+    def get_submission_versions_count(self, obj):
+        if hasattr(obj, '_prefetched_objects_cache') and 'submissions' in obj._prefetched_objects_cache:
+            return len(obj._prefetched_objects_cache['submissions'])
+        return obj.submissions.count()
 
     def get_intern_name(self, obj):
         return obj.intern.get_full_name() or obj.intern.username
@@ -479,13 +605,20 @@ class CertificateSerializer(serializers.ModelSerializer):
     intern_name = serializers.SerializerMethodField()
     intern_email = serializers.EmailField(source='intern.email', read_only=True)
     approved_by_name = serializers.SerializerMethodField()
+    completed_by_mentor_name = serializers.SerializerMethodField()
     completed_projects_count = serializers.SerializerMethodField()
+    period_title = serializers.CharField(source='internship_period.period_title', read_only=True, default=None)
+    period_number = serializers.IntegerField(source='internship_period.period_number', read_only=True, default=None)
+    download_url = serializers.SerializerMethodField()
 
     class Meta:
         model = Certificate
         fields = [
             'id', 'intern', 'intern_name', 'intern_email',
-            'status', 'certificate_number', 'certificate_file',
+            'internship_period', 'period_title', 'period_number',
+            'completed_by_mentor', 'completed_by_mentor_name',
+            'start_date', 'end_date', 'completion_date',
+            'status', 'certificate_number', 'certificate_file', 'download_url',
             'rejection_reason', 'approved_by', 'approved_by_name',
             'completed_projects_count', 'request_date', 'approval_date'
         ]
@@ -502,15 +635,44 @@ class CertificateSerializer(serializers.ModelSerializer):
             return obj.approved_by.get_full_name() or obj.approved_by.username
         return None
 
+    def get_completed_by_mentor_name(self, obj):
+        mentor = obj.completed_by_mentor or obj.intern.assigned_mentor
+        if mentor:
+            return mentor.get_full_name() or mentor.username
+        return None
+
     def get_completed_projects_count(self, obj):
         return obj.intern.project_assignments.filter(status='COMPLETED').count()
+
+    def get_download_url(self, obj):
+        if obj.status == 'APPROVED' and obj.certificate_file:
+            return f"/api/certificates/{obj.id}/download/"
+        return None
 
 
 class NotificationSerializer(serializers.ModelSerializer):
     class Meta:
         model = Notification
-        fields = ['id', 'title', 'message', 'notification_type', 'is_read', 'link', 'created_at']
-        read_only_fields = ['id', 'created_at']
+        fields = ['id', 'event_id', 'title', 'message', 'notification_type', 'is_read', 'link', 'created_at']
+        read_only_fields = ['id', 'event_id', 'created_at']
+
+
+class EmailLogSerializer(serializers.ModelSerializer):
+    recipient_name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = EmailLog
+        fields = [
+            'id', 'event_id', 'recipient_user', 'recipient_name', 'recipient_email',
+            'subject', 'body', 'status', 'error_message',
+            'retry_count', 'last_attempt_at', 'sent_at'
+        ]
+        read_only_fields = ['id', 'sent_at', 'last_attempt_at', 'retry_count']
+
+    def get_recipient_name(self, obj):
+        if obj.recipient_user:
+            return obj.recipient_user.get_full_name() or obj.recipient_user.username
+        return obj.recipient_email
 
 
 class WebsiteBrandingSerializer(serializers.ModelSerializer):
@@ -534,6 +696,8 @@ class StaffAttendanceSerializer(serializers.ModelSerializer):
     total_hours = serializers.DecimalField(
         source='total_working_hours', max_digits=6, decimal_places=2, read_only=True
     )
+    corrected_by_name = serializers.SerializerMethodField()
+    is_overnight = serializers.SerializerMethodField()
 
     class Meta:
         model = StaffAttendance
@@ -541,16 +705,40 @@ class StaffAttendanceSerializer(serializers.ModelSerializer):
             'id', 'user', 'employee_name', 'employee_code', 'role',
             'date', 'punch_in_time', 'punch_out_time',
             'total_working_hours', 'total_hours', 'working_hours_display',
-            'status', 'notes', 'created_at', 'updated_at'
+            'status', 'notes',
+            'is_flagged_missing_punch_out', 'auto_closed',
+            'is_manually_corrected', 'correction_reason',
+            'corrected_by', 'corrected_by_name', 'corrected_at',
+            'is_overnight', 'created_at', 'updated_at'
         ]
         read_only_fields = [
             'id', 'user', 'employee_name', 'employee_code', 'role',
-            'total_working_hours', 'total_hours', 'working_hours_display', 'created_at', 'updated_at'
+            'total_working_hours', 'total_hours', 'working_hours_display',
+            'is_flagged_missing_punch_out', 'auto_closed',
+            'is_manually_corrected', 'correction_reason',
+            'corrected_by', 'corrected_by_name', 'corrected_at',
+            'created_at', 'updated_at'
         ]
+
+    def get_corrected_by_name(self, obj):
+        if obj.corrected_by:
+            return obj.corrected_by.get_full_name() or obj.corrected_by.username
+        return None
+
+    def get_is_overnight(self, obj):
+        if obj.punch_in_time and obj.punch_out_time:
+            in_local = timezone.localtime(obj.punch_in_time) if timezone.is_aware(obj.punch_in_time) else obj.punch_in_time
+            out_local = timezone.localtime(obj.punch_out_time) if timezone.is_aware(obj.punch_out_time) else obj.punch_out_time
+            return out_local.date() > in_local.date()
+        return False
 
 
 class InternshipStructureSerializer(serializers.ModelSerializer):
     active_internships_count = serializers.SerializerMethodField()
+    active_interns_count = serializers.SerializerMethodField()
+    planned_projects_count = serializers.IntegerField(source='number_of_projects', read_only=True)
+    actual_projects_count = serializers.SerializerMethodField()
+    display_duration = serializers.SerializerMethodField()
     duration_months = serializers.IntegerField(source='total_duration_months', required=False)
     total_projects = serializers.IntegerField(source='number_of_projects', required=False)
 
@@ -558,13 +746,39 @@ class InternshipStructureSerializer(serializers.ModelSerializer):
         model = InternshipStructure
         fields = [
             'id', 'department', 'source', 'total_duration_months', 'duration_months',
-            'total_duration', 'number_of_projects', 'total_projects', 'description',
-            'is_active', 'active_internships_count', 'created_at', 'updated_at'
+            'total_duration', 'display_duration',
+            'number_of_projects', 'total_projects', 'planned_projects_count', 'actual_projects_count',
+            'description', 'is_active',
+            'active_internships_count', 'active_interns_count',
+            'created_at', 'updated_at'
         ]
         read_only_fields = ['id', 'created_at', 'updated_at']
 
     def get_active_internships_count(self, obj):
         return InternshipPeriod.objects.filter(structure=obj).values('intern_id').distinct().count()
+
+    def get_active_interns_count(self, obj):
+        qs = User.objects.filter(role=UserRole.INTERN, department__iexact=obj.department)
+        if obj.source and obj.source.upper() != 'ALL':
+            qs = qs.filter(source__iexact=obj.source)
+        return qs.count()
+
+    def get_actual_projects_count(self, obj):
+        # Count reusable projects created for this department OR distinct projects assigned to matching interns
+        dept_projects = Project.objects.filter(department__iexact=obj.department).count()
+        intern_qs = User.objects.filter(role=UserRole.INTERN, department__iexact=obj.department)
+        if obj.source and obj.source.upper() != 'ALL':
+            intern_qs = intern_qs.filter(source__iexact=obj.source)
+        assigned_distinct = ProjectAssignment.objects.filter(
+            intern__in=intern_qs
+        ).values('project_id').distinct().count()
+        return max(dept_projects, assigned_distinct)
+
+    def get_display_duration(self, obj):
+        if is_special_beat_data_analytics(obj.department, obj.source):
+            return '4 Months (4 × 1-Month)'
+        unit = 'Month' if obj.total_duration_months == 1 else 'Months'
+        return f"{obj.total_duration_months} {unit}"
 
     def validate(self, attrs):
         dept = (attrs.get('department') or getattr(self.instance, 'department', '')).strip()
@@ -644,4 +858,12 @@ class InternshipPeriodSerializer(serializers.ModelSerializer):
         if obj.override_by:
             return f"{obj.override_by.first_name} {obj.override_by.last_name}".strip() or obj.override_by.username
         return None
+
+
+class SourceOptionSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = SourceOption
+        fields = ['id', 'name', 'code', 'description', 'is_active', 'created_at']
+        read_only_fields = ['id', 'created_at']
+
 

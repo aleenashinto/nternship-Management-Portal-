@@ -5,11 +5,13 @@ from datetime import datetime, date, timedelta
 from dateutil.relativedelta import relativedelta
 from django.contrib.auth.hashers import make_password
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 from .models import (
     User, UserRole, InternDepartment, InternshipProgram,
     ImportHistory, InternStatusChoices,
-    InternshipStructure, InternshipPeriod, Project
+    InternshipStructure, InternshipPeriod, Project,
+    InternProfile, Internship, SourceOption, MentorAssignment
 )
 
 CANONICAL_DEPARTMENTS = [
@@ -295,13 +297,33 @@ def is_special_beat_data_analytics(department, source):
     )
 
 
+def can_regenerate_periods_for_intern(intern):
+    """
+    HR-18: Editing department or source regenerates periods only if none has started;
+    if any period has started (status != 'Not Started'), block with a clear message.
+    """
+    started_periods = InternshipPeriod.objects.filter(
+        intern=intern
+    ).exclude(status='Not Started')
+    if started_periods.exists():
+        first_started = started_periods.first()
+        return False, (
+            f"Cannot change department or source because {first_started.period_title} "
+            f"has already started (status: {first_started.status})."
+        )
+    return True, ''
+
+
 def allocate_internship_periods_for_intern(intern, regenerate=False):
     """
-    Automatically allocate independent InternshipPeriod database records for an intern.
+    Data-Driven Internship Allocation Service (HR-14 to HR-19):
     - IF Department == 'Data Analytics' AND Source == 'BEAT':
       Enforces Total Duration = 4 Months and generates 4 separate 1-Month InternshipPeriod records.
-    - For other combinations:
-      Uses configured InternshipStructure if available, or 1 period if unconfigured.
+      Durations sum to 4 months with zero overlaps or gaps.
+    - ELSE:
+      Consults InternshipStructure (data-driven) for (department, source) or (department, 'ALL').
+    - Editing department/source regenerates periods if none has started.
+    - Also maintains canonical InternProfile and Internship records.
     """
     if intern.role != UserRole.INTERN:
         return []
@@ -314,23 +336,44 @@ def allocate_internship_periods_for_intern(intern, regenerate=False):
         start_dt = parse_flexible_date(start_dt) or timezone.now().date()
 
     structure = (
-        InternshipStructure.objects.filter(department__iexact=dept, source__iexact=src).first()
-        or InternshipStructure.objects.filter(department__iexact=dept, source__iexact='ALL').first()
+        InternshipStructure.objects.filter(department__iexact=dept, source__iexact=src, is_active=True).first()
+        or InternshipStructure.objects.filter(department__iexact=dept, source__iexact='ALL', is_active=True).first()
     )
 
     if is_special_beat_data_analytics(dept, src):
         num_periods = 4
+        total_duration_months = 4
         total_duration_str = '4 Months'
     elif structure:
         num_periods = max(1, structure.number_of_projects or structure.total_duration_months or 1)
-        total_duration_str = structure.total_duration or f"{structure.total_duration_months} Months"
+        total_duration_months = max(1, structure.total_duration_months or num_periods)
+        total_duration_str = structure.total_duration or f"{total_duration_months} {'Month' if total_duration_months == 1 else 'Months'}"
     else:
         num_periods = 1
+        total_duration_months = 1
         total_duration_str = intern.duration or intern.internship_duration or '1 Month'
 
     period_Boundaries = calculate_calendar_month_periods(start_dt, num_periods=num_periods)
 
-    # Fetch department-matching projects so we can optionally suggest or link if needed
+    # Check if department or source changed compared to existing periods
+    existing_qs = InternshipPeriod.objects.filter(intern=intern)
+    if existing_qs.exists() and not regenerate:
+        first_existing = existing_qs.first()
+        if (
+            first_existing.department.lower() != dept.lower()
+            or first_existing.source.lower() != src.lower()
+            or existing_qs.count() != num_periods
+        ):
+            allowed, reason = can_regenerate_periods_for_intern(intern)
+            if not allowed:
+                raise ValueError(reason)
+            regenerate = True
+
+    if regenerate:
+        allowed, reason = can_regenerate_periods_for_intern(intern)
+        if not allowed:
+            raise ValueError(reason)
+
     dept_projects = list(Project.objects.filter(department__iexact=dept).order_by('id'))
 
     created_or_existing = []
@@ -347,10 +390,10 @@ def allocate_internship_periods_for_intern(intern, regenerate=False):
             p_num = pb['period_number']
             if p_num in existing_periods:
                 p_obj = existing_periods[p_num]
-                # Keep dates and metadata aligned if not yet started
                 if p_obj.status == 'Not Started':
                     p_obj.department = dept
                     p_obj.source = src
+                    p_obj.structure = structure
                     p_obj.start_date = pb['start_date']
                     p_obj.end_date = pb['end_date']
                     p_obj.duration = '1 Month'
@@ -376,11 +419,14 @@ def allocate_internship_periods_for_intern(intern, regenerate=False):
                 )
                 created_or_existing.append(p_obj)
 
-        # Remove any surplus periods if regenerate or structure changed for non-completed periods
-        if is_special_beat_data_analytics(dept, src):
-            InternshipPeriod.objects.filter(intern=intern, period_number__gt=4).delete()
+        # Remove any surplus non-started periods if count decreased
+        InternshipPeriod.objects.filter(
+            intern=intern,
+            period_number__gt=num_periods,
+            status='Not Started'
+        ).delete()
 
-        # Sync intern's start_date, end_date, and duration
+        # Sync intern's start_date, end_date, duration, InternProfile, and Internship
         overall_start = period_Boundaries[0]['start_date']
         overall_end = period_Boundaries[-1]['end_date']
         is_beat_da = is_special_beat_data_analytics(dept, src)
@@ -403,6 +449,39 @@ def allocate_internship_periods_for_intern(intern, regenerate=False):
         intern.end_date = final_end
         intern.duration = final_duration
         intern.internship_duration = final_duration
+
+        dept_obj = InternDepartment.objects.filter(name__iexact=dept).first()
+        src_obj = SourceOption.objects.filter(Q(name__iexact=src) | Q(code__iexact=src)).first()
+        InternProfile.objects.update_or_create(
+            user=intern,
+            defaults={
+                'intern_code': intern.intern_code or f"INT-{timezone.now().year}-{intern.id:04d}",
+                'department_ref': dept_obj,
+                'source_option': src_obj,
+                'phone': intern.phone or '',
+                'phone2': intern.phone2 or '',
+                'address': intern.address or '',
+                'college': intern.college or '',
+                'education_qualification': intern.education_qualification or '',
+                'course_name': intern.course_name or '',
+                'course_code': intern.course_code or '',
+                'batch': intern.batch or '',
+                'assigned_mentor': intern.assigned_mentor,
+                'hr_contact': intern.hr_contact,
+            }
+        )
+        Internship.objects.update_or_create(
+            intern=intern,
+            defaults={
+                'structure': structure,
+                'mentor': intern.assigned_mentor,
+                'department': dept,
+                'source': src,
+                'start_date': final_start,
+                'end_date': final_end,
+                'duration_months': total_duration_months,
+            }
+        )
 
     return created_or_existing
 

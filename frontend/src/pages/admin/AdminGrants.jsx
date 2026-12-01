@@ -7,7 +7,7 @@ const AdminGrants = () => {
   const [grantee, setGrantee] = useState('Noah Mentor (noah.mentor@portal.example.com)');
 
   const load = () => {
-    api.get('/admin/grants').then(res => {
+    api.get('/admin/grants/').then(res => {
       const d = res.data?.results ?? res.data;
       setGrants(Array.isArray(d) ? d : []);
     });
@@ -18,12 +18,12 @@ const AdminGrants = () => {
   const handleGrant = async (e) => {
     e.preventDefault();
     if (owner === grantee) return;
-    await api.post('/admin/grants', { owner_name: owner, grantee_name: grantee });
+    await api.post('/admin/grants/', { owner_name: owner, grantee_name: grantee });
     load();
   };
 
   const handleRevoke = async (id) => {
-    await api.delete('/admin/grants', { data: { id } });
+    await api.delete('/admin/grants/', { data: { id } });
     load();
   };
 

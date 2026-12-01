@@ -13,12 +13,18 @@ try:
 
     app = Celery("internship_backend")
     app.config_from_object("django.conf:settings", namespace="CELERY")
+    app.conf.timezone = os.environ.get("PORTAL_TIMEZONE", "Asia/Kolkata")
+    app.conf.enable_utc = False
     app.autodiscover_tasks()
 
     app.conf.beat_schedule = {
         "daily-0900-deadline-reminders": {
             "task": "portal.tasks.send_daily_deadline_reminders",
             "schedule": crontab(hour=9, minute=0),
+        },
+        "nightly-attendance-forgotten-punchout-sweep": {
+            "task": "portal.tasks.flag_or_autoclose_forgotten_attendance_sessions",
+            "schedule": crontab(hour=23, minute=55),
         },
     }
 except ImportError:

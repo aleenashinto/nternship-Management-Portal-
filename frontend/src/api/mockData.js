@@ -1802,7 +1802,7 @@ export const handleMockRequest = async (url, method = 'get', data = null) => {
     },
   ];
 
-  if (cleanUrl === '/hr/departments') {
+  if (cleanUrl === '/hr/departments' || cleanUrl === '/admin/departments') {
     const depts = getStore('hr_departments', DEFAULT_DEPARTMENTS);
     const interns = getStore('interns', Object.values(INITIAL_USERS).filter(u => u.role === 'INTERN'));
     if (method.toLowerCase() === 'post') {
@@ -1825,7 +1825,7 @@ export const handleMockRequest = async (url, method = 'get', data = null) => {
     }));
   }
 
-  if (cleanUrl.match(/^\/hr\/departments\/\d+$/)) {
+  if (cleanUrl.match(/^\/(hr|admin)\/departments\/\d+$/)) {
     const dId = parseInt(cleanUrl.split('/')[3]);
     const depts = getStore('hr_departments', DEFAULT_DEPARTMENTS);
     if (method.toLowerCase() === 'patch' || method.toLowerCase() === 'put') {
@@ -1838,6 +1838,47 @@ export const handleMockRequest = async (url, method = 'get', data = null) => {
     }
     if (method.toLowerCase() === 'delete') {
       setStore('hr_departments', depts.filter(d => d.id !== dId));
+      return { status: 'deleted' };
+    }
+  }
+
+  const DEFAULT_SOURCES = [
+    { id: 1, name: 'Direct DatGUC', code: 'DIRECT_DATGUC', description: 'Direct DatGUC university/campus placement intake', is_active: true },
+    { id: 2, name: 'BEAT', code: 'BEAT', description: 'BEAT structured cohort intake (4×1-Month periods for Data Analytics)', is_active: true },
+  ];
+
+  if (cleanUrl === '/admin/sources' || cleanUrl === '/sources') {
+    const sources = getStore('admin_sources', DEFAULT_SOURCES);
+    if (method.toLowerCase() === 'post') {
+      const newS = {
+        id: Date.now(),
+        name: parsedData.name,
+        code: (parsedData.code || parsedData.name).toUpperCase().replace(/\s+/g, '_'),
+        description: parsedData.description || '',
+        is_active: parsedData.is_active !== false,
+        created_at: new Date().toISOString(),
+      };
+      sources.push(newS);
+      setStore('admin_sources', sources);
+      return newS;
+    }
+    return sources;
+  }
+
+  if (cleanUrl.match(/^\/(admin\/)?sources\/\d+$/)) {
+    const parts = cleanUrl.split('/');
+    const sId = parseInt(parts[parts.length - 1]);
+    const sources = getStore('admin_sources', DEFAULT_SOURCES);
+    if (method.toLowerCase() === 'patch' || method.toLowerCase() === 'put') {
+      const target = sources.find(s => s.id === sId);
+      if (target) {
+        Object.assign(target, parsedData);
+        setStore('admin_sources', sources);
+      }
+      return target || { status: 'updated' };
+    }
+    if (method.toLowerCase() === 'delete') {
+      setStore('admin_sources', sources.filter(s => s.id !== sId));
       return { status: 'deleted' };
     }
   }

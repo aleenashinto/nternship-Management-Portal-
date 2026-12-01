@@ -65,8 +65,11 @@ const NotificationDropdown = () => {
   return (
     <div className="relative" ref={dropdownRef}>
       <button
+        type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="relative p-2 text-gray-600 hover:text-blue-600 hover:bg-blue-50 rounded-xl transition-all"
+        aria-label={`In-Portal Notifications (${unreadCount} unread)`}
+        aria-expanded={isOpen}
+        className="relative p-2 text-slate-700 hover:text-blue-700 hover:bg-blue-50 rounded-xl transition-all"
         title="In-Portal Notifications"
       >
         <Bell className="w-5 h-5" />
@@ -134,6 +137,19 @@ const NotificationDropdown = () => {
                 </div>
               ))
             )}
+          </div>
+
+          <div className="px-4 py-2.5 bg-slate-50 border-t border-gray-100 text-center">
+            <button
+              type="button"
+              onClick={() => {
+                setIsOpen(false);
+                navigate('/notifications');
+              }}
+              className="text-xs font-semibold text-blue-600 hover:text-blue-800"
+            >
+              Open Full Notification Centre →
+            </button>
           </div>
         </div>
       )}

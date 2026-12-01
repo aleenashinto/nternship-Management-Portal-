@@ -6,14 +6,14 @@ const AdminTemplate = () => {
   const [saved, setSaved] = useState(false);
 
   useEffect(() => {
-    api.get('/admin/template').then(res => setTpl(res.data));
+    api.get('/admin/template/').then(res => setTpl(res.data));
   }, []);
 
   if (!tpl) return null;
 
   const handleSave = async (e) => {
     e.preventDefault();
-    await api.put('/admin/template', tpl);
+    await api.put('/admin/template/', tpl);
     setSaved(true);
     setTimeout(() => setSaved(false), 2500);
   };
