@@ -13,6 +13,14 @@ yarn-debug.log*
 yarn-error.log*
 dist/
 
+# Test coverage & Playwright reports
+.coverage
+backend/.coverage
+backend/coverage.xml
+frontend/coverage/
+frontend/playwright-report/
+frontend/test-results/
+
 # OS & IDE
 .vscode/
 .idea/

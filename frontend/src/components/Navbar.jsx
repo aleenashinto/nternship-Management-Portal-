@@ -47,19 +47,19 @@ const Navbar = ({ onToggleSidebar }) => {
 
   return (
     <header
-      className="h-16 bg-white border-b border-[#D7D3E9] border-t-[3px] border-t-[#4C3D9F] sticky top-0 z-30 flex items-center justify-between px-4 sm:px-6 shadow-xs transition-colors"
+      className="h-[68px] bg-white border-b border-[#D7D3E9] border-t-[3px] border-t-[#4C3D9F] sticky top-0 z-30 flex items-center justify-between gap-3 px-4 sm:px-6 shadow-xs transition-colors"
       style={{
         backgroundColor: 'var(--color-header, #ffffff)',
         borderBottomColor: 'var(--color-border, #D7D3E9)',
       }}
     >
       {/* Brand logo & mobile toggle */}
-      <div className="flex items-center space-x-3">
+      <div className="flex items-center gap-3 min-w-0">
         <button
           type="button"
           onClick={onToggleSidebar}
           aria-label="Toggle Navigation Sidebar"
-          className="lg:hidden p-2 text-slate-700 hover:text-slate-900 hover:bg-slate-100 rounded-lg"
+          className="lg:hidden p-2 text-[#261F47] hover:text-[#4C3D9F] hover:bg-[#ECEAF7] rounded-xl transition-colors"
           title="Toggle Navigation"
         >
           <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -67,50 +67,50 @@ const Navbar = ({ onToggleSidebar }) => {
           </svg>
         </button>
 
-        <div className="flex items-center space-x-2">
-          <div className="hidden sm:block">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="hidden sm:block shrink-0">
             <Logo variant="auto" size="md" />
           </div>
-          <div className="sm:hidden">
+          <div className="sm:hidden shrink-0">
             <Logo variant="mobile" size="sm" />
           </div>
-          <div>
-            <span className="hidden md:inline-block font-bold text-slate-800 tracking-tight text-sm border-l border-slate-200 pl-3">
-              {branding?.site_name || 'Internship Portal'}
+          <div className="hidden md:flex items-center gap-2 min-w-0">
+            <span className="font-bold text-[#1A1536] tracking-tight text-[15px] border-l border-[#D7D3E9] pl-3 truncate">
+              {branding?.site_name || 'Beat Internship Portal'}
             </span>
-            <span className="hidden sm:inline-block ml-2 text-[11px] font-semibold text-slate-600 bg-slate-100 px-2 py-0.5 rounded">
+            <span className="text-xs font-bold text-[#3B2E82] bg-[#ECEAF7] px-2.5 py-0.5 rounded-full shrink-0">
               v1.0
             </span>
           </div>
         </div>
       </div>
 
-      {/* Right controls */}
-      <div className="flex items-center space-x-3 sm:space-x-4">
+      {/* Right controls — generous balanced spacing with zero overlap */}
+      <div className="flex items-center gap-3 sm:gap-4 shrink-0">
         {user && (
           <>
             <AttendanceHeaderWidget />
             <NotificationDropdown />
 
-            <div className="h-6 w-px bg-gray-200 hidden sm:block" />
+            <div className="h-7 w-px bg-[#D7D3E9] hidden sm:block" />
 
-            <div className="flex items-center space-x-3">
-              <div className="hidden sm:flex flex-col text-right">
-                <span className="text-sm font-semibold text-gray-800 leading-tight">
+            <div className="flex items-center gap-3">
+              <div className="hidden xl:flex flex-col text-right">
+                <span className="text-[14.5px] font-bold text-[#1A1536] leading-tight">
                   {user.full_name || user.username}
                 </span>
-                <span className="text-[11px] text-gray-500">
+                <span className="text-[13px] text-[#4A436B] leading-tight mt-0.5">
                   {user.email || user.username}
                 </span>
               </div>
 
-              {getRoleBadge(user.role)}
+              <div className="hidden sm:block">{getRoleBadge(user.role)}</div>
 
               <button
                 type="button"
                 onClick={logout}
                 aria-label="Log Out"
-                className="p-2 text-slate-700 hover:text-red-700 hover:bg-red-50 rounded-xl transition-all"
+                className="p-2.5 text-[#261F47] hover:text-rose-700 hover:bg-rose-50 rounded-xl border border-transparent hover:border-rose-200 transition-all"
                 title="Log Out"
               >
                 <LogOut className="w-5 h-5" />

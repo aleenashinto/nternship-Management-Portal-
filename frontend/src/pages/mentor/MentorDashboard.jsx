@@ -264,7 +264,7 @@ const MentorDashboard = () => {
             <ArrowRight className="w-3.5 h-3.5" />
           </Link>
         </div>
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto" tabIndex={0}>
           {!data?.intern_progress || data.intern_progress.length === 0 ? (
             <div className="py-8 text-center text-xs text-[#4A436B]">No assigned interns yet.</div>
           ) : (

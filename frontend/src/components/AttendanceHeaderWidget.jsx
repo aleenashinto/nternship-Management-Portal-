@@ -65,14 +65,14 @@ const AttendanceHeaderWidget = () => {
   };
 
   return (
-    <div className="hidden md:flex items-center space-x-2 px-2.5 py-1.5 rounded-xl bg-[#F6F5FC] border border-[#D7D3E9]">
+    <div className="hidden md:flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-[#F6F5FC] border border-[#D7D3E9]">
       <button
         type="button"
         onClick={() => navigate('/attendance')}
-        className="flex items-center space-x-1.5 text-xs font-semibold text-[#261F47] hover:text-[#4C3D9F]"
+        className="flex items-center gap-2 text-[13.5px] font-semibold text-[#1A1536] hover:text-[#4C3D9F] whitespace-nowrap"
         title="Open Attendance History"
       >
-        <Clock className={`w-3.5 h-3.5 ${isPunchedIn ? 'text-[#4C3D9F] animate-pulse' : 'text-[#6558AC]'}`} />
+        <Clock className={`w-4 h-4 ${isPunchedIn ? 'text-[#4C3D9F] animate-pulse' : 'text-[#6558AC]'}`} />
         {isPunchedIn ? (
           <span className="font-mono font-bold text-[#4C3D9F]">
             {formatElapsed(state.active_session?.punch_in_time, nowMs)}
@@ -87,9 +87,9 @@ const AttendanceHeaderWidget = () => {
           type="button"
           onClick={handleToggle}
           disabled={busy}
-          className="inline-flex items-center space-x-1 px-2.5 py-1 rounded-lg bg-[#2D2266] hover:bg-[#21184F] text-white text-[11px] font-bold transition-colors disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#2D2266] hover:bg-[#21184F] text-white text-xs font-bold transition-colors disabled:opacity-50 whitespace-nowrap"
         >
-          <LogOut className="w-3 h-3" />
+          <LogOut className="w-3.5 h-3.5" />
           <span>{busy ? '...' : 'Punch Out'}</span>
         </button>
       ) : canStartNew ? (
@@ -97,13 +97,13 @@ const AttendanceHeaderWidget = () => {
           type="button"
           onClick={handleToggle}
           disabled={busy}
-          className="inline-flex items-center space-x-1 px-2.5 py-1 rounded-lg bg-[#4C3D9F] hover:bg-[#3B2E82] text-white text-[11px] font-bold transition-colors disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#4C3D9F] hover:bg-[#3B2E82] text-white text-xs font-bold transition-colors disabled:opacity-50 whitespace-nowrap"
         >
-          <LogIn className="w-3 h-3" />
+          <LogIn className="w-3.5 h-3.5" />
           <span>{busy ? '...' : 'Punch In'}</span>
         </button>
       ) : (
-        <span className="text-[11px] font-semibold text-[#4A436B] px-1.5">Done</span>
+        <span className="text-xs font-bold text-[#3B2E82] bg-[#ECEAF7] px-2 py-0.5 rounded-md">Done</span>
       )}
     </div>
   );

@@ -3,7 +3,7 @@
 
 /* Beat Logo Brand Colour System (#4C3D9F Royal Indigo + Crisp White + Soft Lavender) */
 @theme {
-  --font-sans: 'Sora', Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-sans: 'Inter', 'Sora', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 
   /* Primary brand scale derived directly from Beat logo (#4C3D9F) */
   --color-blue-50: #f6f5fc;
@@ -50,7 +50,7 @@
   --color-purple-700: #3b2e82;
   --color-purple-800: #2d2266;
 
-  /* Harmonized Lavender-Tinted Neutrals for Crisp White & Violet UI */
+  /* Harmonized Lavender-Tinted Neutrals for Crisp Enterprise Readability */
   --color-slate-50: #f6f5fc;
   --color-slate-100: #eceaf7;
   --color-slate-200: #d7d3e9;
@@ -67,14 +67,14 @@
   --color-background: #F6F5FC;
   --color-surface: #FFFFFF;
   --color-text: #1A1536;
-  --color-secondary-text: #4A436B;
+  --color-secondary-text: #453E66;
   --color-border: #D7D3E9;
   --color-sidebar: #FFFFFF;
   --color-header: #FFFFFF;
   --color-button: #4C3D9F;
   --color-link: #4C3D9F;
-  --font-heading: 'Sora', sans-serif;
-  --font-body: 'Sora', sans-serif;
+  --font-heading: 'Sora', 'Inter', sans-serif;
+  --font-body: 'Inter', 'Sora', sans-serif;
   --base-font-size: 16px;
   --heading-weight: 700;
   --body-weight: 400;
@@ -82,19 +82,21 @@
   --radius-button: 12px;
   --radius-input: 12px;
   --container-spacing: 24px;
-  --sidebar-width: 256px;
+  --sidebar-width: 272px;
 
-  font-family: var(--font-body), 'Sora', Inter, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-family: var(--font-body), 'Inter', 'Sora', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   font-size: var(--base-font-size);
   font-weight: var(--body-weight);
-  line-height: 1.5;
+  line-height: 1.55;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   color: var(--color-text);
   background-color: var(--color-background);
 }
 
-/* WCAG AA Readability, Contrast (>= 4.5:1), Beat Lavender Zebra Tables & Visible Focus States */
+/* ==========================================================================
+   WCAG AA Readability & High-Contrast Typography Scale (Light Theme)
+   ========================================================================== */
 html:not(.dark-theme) .text-gray-300,
 html:not(.dark-theme) .text-slate-300,
 html:not(.dark-theme) .text-gray-400,
@@ -104,11 +106,16 @@ html:not(.dark-theme) .text-slate-400 {
 
 html:not(.dark-theme) .text-gray-500,
 html:not(.dark-theme) .text-slate-500 {
-  color: #38305a !important;
+  color: #3d365c !important;
 }
 
 html:not(.dark-theme) .text-gray-600,
 html:not(.dark-theme) .text-slate-600 {
+  color: #2f2852 !important;
+}
+
+html:not(.dark-theme) .text-gray-700,
+html:not(.dark-theme) .text-slate-700 {
   color: #261f47 !important;
 }
 
@@ -128,27 +135,106 @@ html:not(.dark-theme) .text-amber-600 {
 /* Harmonize borders to Beat lavender neutral */
 html:not(.dark-theme) .border-gray-100,
 html:not(.dark-theme) .border-gray-200 {
-  border-color: #e4e1f2;
+  border-color: #e2dff0;
 }
 
-/* Global Zebra-Striped High-Contrast Beat Lavender Tables */
+/* ==========================================================================
+   Enterprise Data Table Typography, Alignment, Padding & Responsive Scroll
+   - Primary table content: 15px (0.9375rem)
+   - Descriptions & secondary content: 14px (0.875rem)
+   - Headers: 13px (0.8125rem) bold uppercase, nowrap
+   - Vertical centering & generous cell padding across ALL portal tables
+   ========================================================================== */
 table {
+  width: 100%;
   border-collapse: collapse;
+  font-size: 0.9375rem;
+  line-height: 1.5;
 }
 
 table thead th {
+  font-size: 0.8125rem;
   font-weight: 700;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.045em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  vertical-align: middle;
+  padding: 0.95rem 1.25rem;
   color: #21184f;
   background-color: #eceaf7;
+  border-bottom: 1px solid #d7d3e9;
+}
+
+table tbody td {
+  vertical-align: middle;
+  padding: 1rem 1.25rem;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+/* Prevent cramped 11px/12px micro-text inside tables across every module */
+table tbody td .text-\[11px\],
+table tbody td .text-xs {
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+table tbody td span.rounded-full,
+table tbody td span.rounded-lg {
+  font-size: 0.8125rem;
+  line-height: 1.3;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+}
+
+html:not(.dark-theme) table tbody tr {
+  border-bottom: 1px solid #eceaf7;
+  transition: background-color 0.15s ease;
 }
 
 html:not(.dark-theme) table tbody tr:nth-child(even) {
-  background-color: #f9f8fd;
+  background-color: #faf9fe;
 }
 
 html:not(.dark-theme) table tbody tr:hover {
-  background-color: #eceaf7;
+  background-color: #f1effa;
+}
+
+/* Consistent Page Heading & Subtitle Readability Hierarchy */
+main h1 {
+  font-size: clamp(1.375rem, 1.8vw, 1.625rem);
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+}
+
+main h2 {
+  font-size: 1.125rem;
+  line-height: 1.35;
+}
+
+/* Horizontal table scroll polish on laptop / tablet / mobile */
+.overflow-x-auto {
+  scrollbar-width: thin;
+  scrollbar-color: #bab4da #f6f5fc;
+}
+
+.overflow-x-auto::-webkit-scrollbar {
+  height: 8px;
+}
+
+.overflow-x-auto::-webkit-scrollbar-track {
+  background: #f6f5fc;
+  border-radius: 9999px;
+}
+
+.overflow-x-auto::-webkit-scrollbar-thumb {
+  background: #bab4da;
+  border-radius: 9999px;
+}
+
+.overflow-x-auto::-webkit-scrollbar-thumb:hover {
+  background: #877dbf;
 }
 
 /* Visible Keyboard Focus States in Beat Royal Indigo (WCAG 2.4.7) */
@@ -165,6 +251,7 @@ textarea:focus-visible,
 @layer base {
   label {
     color: #1a1536;
+    font-size: 0.875rem;
     letter-spacing: 0.01em;
   }
 
@@ -179,7 +266,7 @@ textarea:focus-visible,
     min-height: 100vh;
     display: flex;
     flex-direction: column;
-    font-family: var(--font-body), 'Sora', Inter, sans-serif;
+    font-family: var(--font-body), 'Inter', 'Sora', sans-serif;
     color: var(--color-text);
     background-color: var(--color-background);
     transition: background-color 0.2s ease, color 0.2s ease;
@@ -196,38 +283,86 @@ textarea:focus-visible,
   }
 }
 
-/* Dark theme adjustments for global elements when color_mode is dark */
+/* ==========================================================================
+   Complete Dark Theme Readability System (WCAG AA Contrast)
+   ========================================================================== */
 html.dark-theme body,
-html.dark-theme main {
-  background-color: var(--color-background) !important;
-  color: var(--color-text) !important;
+html.dark-theme main,
+html.dark-theme .bg-\[\#F6F5FC\] {
+  background-color: var(--color-background, #0f1021) !important;
+  color: var(--color-text, #f4f3fb) !important;
 }
 
 html.dark-theme .bg-white {
-  background-color: var(--color-surface) !important;
-  color: var(--color-text) !important;
+  background-color: var(--color-surface, #191830) !important;
+  color: var(--color-text, #f4f3fb) !important;
 }
 
 html.dark-theme .bg-slate-50,
 html.dark-theme .bg-slate-50\/60,
-html.dark-theme .bg-slate-50\/40 {
-  background-color: var(--color-background) !important;
+html.dark-theme .bg-slate-50\/40,
+html.dark-theme .bg-slate-100,
+html.dark-theme .bg-\[\#F9F8FD\],
+html.dark-theme .bg-\[\#ECEAF7\] {
+  background-color: #232042 !important;
 }
 
 html.dark-theme .text-slate-900,
-html.dark-theme .text-slate-800 {
-  color: var(--color-text) !important;
+html.dark-theme .text-slate-800,
+html.dark-theme .text-gray-900,
+html.dark-theme .text-gray-800,
+html.dark-theme .text-\[\#1A1536\],
+html.dark-theme .text-\[\#261F47\],
+html.dark-theme label {
+  color: #f4f3fb !important;
 }
 
+html.dark-theme .text-slate-700,
 html.dark-theme .text-slate-600,
 html.dark-theme .text-slate-500,
+html.dark-theme .text-gray-700,
 html.dark-theme .text-gray-600,
-html.dark-theme .text-gray-500 {
-  color: var(--color-secondary-text) !important;
+html.dark-theme .text-gray-500,
+html.dark-theme .text-\[\#4A436B\] {
+  color: #cbc6e6 !important;
 }
 
 html.dark-theme .border-slate-200,
+html.dark-theme .border-slate-300,
 html.dark-theme .border-gray-200,
-html.dark-theme .border-gray-100 {
-  border-color: var(--color-border) !important;
+html.dark-theme .border-gray-100,
+html.dark-theme .border-\[\#D7D3E9\],
+html.dark-theme .border-\[\#ECEAF7\] {
+  border-color: #35305e !important;
+}
+
+html.dark-theme table thead th {
+  background-color: #252246 !important;
+  color: #eceaf7 !important;
+  border-bottom-color: #3a3469 !important;
+}
+
+html.dark-theme table tbody tr {
+  border-bottom-color: #2d2952 !important;
+}
+
+html.dark-theme table tbody tr:nth-child(even) {
+  background-color: #1f1d3b !important;
+}
+
+html.dark-theme table tbody tr:hover {
+  background-color: #2b2752 !important;
+}
+
+html.dark-theme input,
+html.dark-theme select,
+html.dark-theme textarea {
+  background-color: #1f1d3b !important;
+  color: #f4f3fb !important;
+  border-color: #403a70 !important;
+}
+
+html.dark-theme input::placeholder,
+html.dark-theme textarea::placeholder {
+  color: #a69fd1 !important;
 }

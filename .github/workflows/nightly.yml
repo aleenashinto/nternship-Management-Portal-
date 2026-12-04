@@ -1,0 +1,49 @@
+name: Nightly — Full E2E, OWASP ZAP Baseline & Smoke Load
+
+on:
+  schedule:
+    - cron: "30 21 * * *" # 03:00 AM IST daily
+  workflow_dispatch:
+
+jobs:
+  nightly-full-e2e-and-zap:
+    name: Nightly Full E2E & OWASP ZAP Baseline
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Boot docker-compose stack
+        run: docker compose up -d --build
+
+      - name: Wait for services to become healthy
+        run: |
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:8000/api/public/website-config/ > /dev/null; then
+              echo "Backend ready!"
+              break
+            fi
+            sleep 3
+          done
+
+      - name: Seed E2E dataset inside backend container
+        run: docker compose exec -T backend python manage.py seed_data
+
+      - name: Run Playwright full multi-role E2E & axe accessibility sweep
+        working-directory: frontend
+        env:
+          E2E_BASE_URL: http://127.0.0.1:3000
+          E2E_API_URL: http://127.0.0.1:8000/api
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npx playwright test
+
+      - name: OWASP ZAP Baseline Security Scan
+        uses: zaproxy/action-baseline@v0.12.0
+        with:
+          target: "http://127.0.0.1:8000/api/public/website-config/"
+          fail_action: false
+
+      - name: Teardown stack
+        if: always()
+        run: docker compose down -v

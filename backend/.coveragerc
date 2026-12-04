@@ -1,0 +1,11 @@
+[run]
+source = portal
+omit =
+    portal/migrations/*
+    portal/tests.py
+    portal/tests_suite/*
+    portal/management/commands/*
+
+[report]
+skip_empty = True
+show_missing = True

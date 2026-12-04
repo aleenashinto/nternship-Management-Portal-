@@ -165,16 +165,16 @@ const HRInternshipStructure = () => {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <span className="px-2.5 py-0.5 text-xs font-bold uppercase tracking-wider rounded-full bg-blue-50 text-blue-700 border border-blue-200">
-            Phase 4 • Internship Structure Governance
+      <div className="bg-white p-6 rounded-2xl border border-[#D7D3E9] shadow-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div className="space-y-1.5">
+          <span className="inline-flex items-center px-3 py-1 text-xs font-bold uppercase tracking-wider rounded-full bg-[#ECEAF7] text-[#3B2E82] border border-[#BAB4DA]">
+            Internship Structure Governance
           </span>
-          <h1 className="text-xl font-bold text-slate-900 mt-1">
+          <h1 className="text-2xl font-bold text-[#1A1536] tracking-tight">
             Internship Structure Management
           </h1>
-          <p className="text-sm text-slate-600 mt-0.5">
-            Define total internship duration (months) and required project counts by Department and Source.
+          <p className="text-[15px] text-[#3D365C] max-w-2xl leading-relaxed">
+            Define total internship duration (months) and planned project counts by Department and Source.
           </p>
         </div>
 
@@ -182,7 +182,7 @@ const HRInternshipStructure = () => {
           <button
             type="button"
             onClick={openAddModal}
-            className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm inline-flex items-center space-x-2"
+            className="px-5 py-3 rounded-xl bg-[#4C3D9F] hover:bg-[#3B2E82] text-white text-sm font-semibold shadow-sm shadow-[#4C3D9F]/25 inline-flex items-center justify-center space-x-2 transition-colors shrink-0"
           >
             <Plus className="w-4 h-4" />
             <span>Add Internship Structure</span>
@@ -193,43 +193,45 @@ const HRInternshipStructure = () => {
       {/* Toast */}
       {toast && (
         <div
-          className={`p-4 rounded-2xl border flex items-center justify-between text-sm font-medium ${
+          className={`p-4 rounded-2xl border flex items-center justify-between text-[15px] font-medium ${
             toast.type === 'error'
               ? 'bg-red-50 border-red-200 text-red-800'
               : 'bg-emerald-50 border-emerald-200 text-emerald-900'
           }`}
         >
-          <div className="flex items-center space-x-2">
+          <div className="flex items-center space-x-2.5">
             {toast.type === 'error' ? (
-              <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
+              <AlertCircle className="w-5 h-5 text-red-600 shrink-0" />
             ) : (
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+              <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
             )}
             <span>{toast.text}</span>
           </div>
-          <button onClick={() => setToast(null)} className="underline text-xs">
+          <button type="button" onClick={() => setToast(null)} className="underline text-sm font-semibold">
             Dismiss
           </button>
         </div>
       )}
 
       {/* Search & Department Filter */}
-      <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row items-center gap-3">
-        <div className="flex-1 w-full flex items-center space-x-2 px-3.5 py-2 rounded-xl border border-slate-300 bg-slate-50">
-          <Search className="w-4 h-4 text-slate-500" />
+      <div className="bg-white p-4 rounded-2xl border border-[#D7D3E9] shadow-xs flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+        <div className="flex-1 w-full flex items-center space-x-2.5 px-4 py-2.5 rounded-xl border border-[#C3BDDC] bg-[#F9F8FD] focus-within:border-[#4C3D9F] focus-within:bg-white transition-colors">
+          <Search className="w-4 h-4 text-[#4A436B] shrink-0" />
           <input
             type="text"
+            aria-label="Search internship structures"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             placeholder="Search by department, source, or description..."
-            className="w-full text-xs text-slate-900 outline-none bg-transparent"
+            className="w-full text-[15px] text-[#1A1536] outline-none bg-transparent"
           />
         </div>
 
         <select
+          aria-label="Filter by department"
           value={deptFilter}
           onChange={(e) => setDeptFilter(e.target.value)}
-          className="w-full sm:w-56 px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-800 bg-white"
+          className="w-full sm:w-64 px-4 py-2.5 rounded-xl border border-[#C3BDDC] text-[15px] font-medium text-[#1A1536] bg-white focus:border-[#4C3D9F]"
         >
           <option value="ALL">All 6 Departments</option>
           {CANONICAL_DEPARTMENTS.map((d) => (
@@ -246,96 +248,129 @@ const HRInternshipStructure = () => {
               setSearchTerm('');
               setDeptFilter('ALL');
             }}
-            className="p-2 rounded-xl border border-slate-300 text-slate-600 hover:bg-slate-100"
+            title="Reset Filters"
+            aria-label="Reset Filters"
+            className="px-3.5 py-2.5 rounded-xl border border-[#C3BDDC] text-[#38305A] hover:bg-[#ECEAF7] hover:text-[#4C3D9F] inline-flex items-center justify-center transition-colors"
           >
-            <RotateCcw className="w-3.5 h-3.5" />
+            <RotateCcw className="w-4 h-4" />
           </button>
         )}
       </div>
 
-      {/* Table: Department | Total Duration | Number of Projects */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+      {/* Redesigned 8-Column Enterprise Table */}
+      <div className="bg-white rounded-2xl border border-[#D7D3E9] shadow-xs overflow-hidden">
         {loading ? (
-          <div className="p-12 text-center text-slate-600 text-sm">Loading internship structures...</div>
+          <div className="p-12 text-center text-[#3D365C] text-base font-medium">
+            Loading internship structures...
+          </div>
         ) : filteredStructures.length === 0 ? (
-          <div className="p-12 text-center text-slate-500 text-sm">
+          <div className="p-12 text-center text-[#4A436B] text-base">
             No internship structures found for the selected filter.
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-slate-100 text-slate-700 text-xs font-bold uppercase tracking-wider border-b border-slate-200">
+          <div className="overflow-x-auto" tabIndex={0}>
+            <table className="w-full min-w-[960px] text-left border-collapse">
+              <thead>
                 <tr>
-                  <th className="px-6 py-4">Department</th>
-                  <th className="px-6 py-4">Source Rule</th>
-                  <th className="px-6 py-4">Total Duration</th>
-                  <th className="px-6 py-4">Number of Projects (Planned)</th>
-                  <th className="px-6 py-4">Actual vs Planned</th>
-                  <th className="px-6 py-4">Updated</th>
-                  {canEdit && <th className="px-6 py-4 text-right">Actions</th>}
+                  <th className="!px-3.5 !py-3.5">Department</th>
+                  <th className="!px-3.5 !py-3.5">Description</th>
+                  <th className="!px-3.5 !py-3.5">Source</th>
+                  <th className="!px-3.5 !py-3.5">Total Duration</th>
+                  <th className="!px-3.5 !py-3.5">Projects</th>
+                  <th className="!px-3.5 !py-3.5">Actual Progress</th>
+                  <th className="!px-3.5 !py-3.5">Created Date</th>
+                  {canEdit && <th className="!px-3.5 !py-3.5 text-right">Actions</th>}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-200">
+              <tbody className="divide-y divide-[#ECEAF7]">
                 {filteredStructures.map((s) => {
                   const isBeatRule = isSpecialBeatDataAnalytics(s.department, s.source);
                   const planned = Number(s.planned_projects_count ?? s.number_of_projects ?? 1);
                   const actual = Number(s.actual_projects_count ?? 0);
                   const ratioPct = Math.min(100, Math.round((actual / Math.max(1, planned)) * 100));
+                  const dateValue = s.created_at || s.updated_at;
                   return (
-                    <tr key={s.id} className="hover:bg-slate-50 transition-colors">
-                      <td className="px-6 py-4">
-                        <div className="font-bold text-slate-900 text-sm">{s.department}</div>
-                        {s.description && (
-                          <div className="text-xs text-slate-600 mt-0.5">{s.description}</div>
-                        )}
+                    <tr key={s.id} className="align-middle transition-colors">
+                      {/* 1. Department */}
+                      <td className="!px-3.5 !py-3.5 align-middle">
+                        <span className="text-[15px] font-bold text-[#1A1536] leading-snug block whitespace-nowrap">
+                          {s.department}
+                        </span>
                       </td>
-                      <td className="px-6 py-4">
+
+                      {/* 2. Description */}
+                      <td className="!px-3.5 !py-3.5 align-middle">
+                        <p className="text-[14px] text-[#38305A] leading-snug max-w-[200px]">
+                          {s.description || `${s.department} standard cohort`}
+                        </p>
+                      </td>
+
+                      {/* 3. Source */}
+                      <td className="!px-3.5 !py-3.5 align-middle whitespace-nowrap">
                         <span
-                          className={`px-2.5 py-1 rounded-full text-xs font-bold border ${
+                          className={`inline-flex items-center px-3 py-1 rounded-full text-[13px] font-semibold border whitespace-nowrap ${
                             isBeatRule
-                              ? 'bg-purple-50 text-purple-800 border-purple-300'
-                              : 'bg-slate-100 text-slate-800 border-slate-300'
+                              ? 'bg-[#ECEAF7] text-[#3B2E82] border-[#BAB4DA]'
+                              : s.source === 'ALL'
+                              ? 'bg-[#F6F5FC] text-[#261F47] border-[#D7D3E9]'
+                              : 'bg-indigo-50 text-[#2D2266] border-[#C3BDDC]'
                           }`}
                         >
                           {s.source === 'ALL' ? 'All Sources (Default)' : s.source}
                         </span>
                       </td>
-                      <td className="px-6 py-4">
-                        <span className="px-3 py-1 rounded-lg font-bold text-blue-800 bg-blue-50 border border-blue-200">
+
+                      {/* 4. Total Duration */}
+                      <td className="!px-3.5 !py-3.5 align-middle whitespace-nowrap">
+                        <span className="inline-flex items-center px-3 py-1 rounded-lg text-[13px] font-bold text-[#3B2E82] bg-[#ECEAF7] border border-[#C3BDDC] whitespace-nowrap">
                           {s.display_duration || (isBeatRule ? '4 Months (4 × 1-Month)' : s.total_duration || `${s.total_duration_months} Months`)}
                         </span>
                       </td>
-                      <td className="px-6 py-4">
-                        <span className="px-3 py-1 rounded-lg font-bold text-emerald-800 bg-emerald-50 border border-emerald-200">
+
+                      {/* 5. Number of Projects */}
+                      <td className="!px-3.5 !py-3.5 align-middle whitespace-nowrap">
+                        <span className="inline-flex items-center px-3 py-1 rounded-lg text-[13px] font-bold text-emerald-900 bg-emerald-50 border border-emerald-200 whitespace-nowrap">
                           {planned} {planned === 1 ? 'Project' : 'Projects'}
                         </span>
                       </td>
-                      <td className="px-6 py-4">
-                        <div className="space-y-1 min-w-[130px]">
-                          <div className="flex justify-between text-[11px] font-bold">
-                            <span className={actual >= planned ? 'text-emerald-700' : 'text-amber-700'}>
-                              {actual} / {planned} actual
+
+                      {/* 6. Actual Progress */}
+                      <td className="!px-3.5 !py-3.5 align-middle">
+                        <div className="space-y-1 min-w-[115px]">
+                          <div className="flex items-center justify-between gap-2 text-[13.5px] font-semibold whitespace-nowrap">
+                            <span className={actual >= planned ? 'text-emerald-800' : 'text-[#3B2E82]'}>
+                              {actual}/{planned}
                             </span>
-                            <span className="text-slate-500">{ratioPct}%</span>
+                            <span className="text-[#4A436B] font-bold">{ratioPct}%</span>
                           </div>
-                          <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                          <div className="w-full h-2 bg-[#ECEAF7] rounded-full overflow-hidden">
                             <div
-                              className={`h-full rounded-full ${actual >= planned ? 'bg-emerald-500' : 'bg-amber-500'}`}
+                              className={`h-full rounded-full transition-all ${actual >= planned ? 'bg-emerald-600' : 'bg-[#4C3D9F]'}`}
                               style={{ width: `${ratioPct}%` }}
                             />
                           </div>
                         </div>
                       </td>
-                      <td className="px-6 py-4 text-slate-600 whitespace-nowrap">
-                        {s.updated_at ? new Date(s.updated_at).toLocaleDateString() : '2026-06-01'}
+
+                      {/* 7. Created Date */}
+                      <td className="!px-3.5 !py-3.5 align-middle whitespace-nowrap text-[14px] font-medium text-[#38305A]">
+                        {dateValue
+                          ? new Date(dateValue).toLocaleDateString(undefined, {
+                              year: 'numeric',
+                              month: 'short',
+                              day: 'numeric',
+                            })
+                          : '—'}
                       </td>
+
+                      {/* 8. Actions */}
                       {canEdit && (
-                        <td className="px-6 py-4 text-right whitespace-nowrap">
-                          <div className="inline-flex items-center gap-1.5">
+                        <td className="!px-3.5 !py-3.5 align-middle text-right whitespace-nowrap">
+                          <div className="inline-flex items-center justify-end gap-1.5">
                             <button
                               type="button"
                               onClick={() => openEditModal(s)}
-                              className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-blue-50 hover:bg-blue-100 text-blue-800 inline-flex items-center space-x-1"
+                              className="px-3 py-1.5 rounded-lg text-[13.5px] font-semibold bg-[#ECEAF7] hover:bg-[#D7D3E9] text-[#3B2E82] border border-[#C3BDDC] inline-flex items-center gap-1 transition-colors"
                             >
                               <Pencil className="w-3.5 h-3.5" />
                               <span>Edit</span>
@@ -344,7 +379,7 @@ const HRInternshipStructure = () => {
                               <button
                                 type="button"
                                 onClick={() => setDeletingStructure(s)}
-                                className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-800 inline-flex items-center space-x-1"
+                                className="px-3 py-1.5 rounded-lg text-[13.5px] font-semibold bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 inline-flex items-center gap-1 transition-colors"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                                 <span>Delete</span>

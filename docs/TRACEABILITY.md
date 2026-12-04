@@ -87,3 +87,127 @@ Complete 1-to-1 end-to-end mapping of every requirement ID across all **4 User-R
 | **Logging (`INV-07`)** | `ActivityLog` written for user/staff lifecycle, grants, imports, assignments, submissions, evaluations, extensions, presentations, notes, completion, certificates, templates, branding & attendance corrections | Verified |
 | **Notifications (`INV-08`)** | Single `dispatch_domain_event` (`event_id`) creates de-duplicated portal `Notification` + `EmailLog` with retry support | Verified |
 | **Production Readiness (`SEC-05..06`)** | Composite DB indexes (`0014`), pagination, N+1 query verification, `Dockerfile` (backend & frontend), `docker-compose.yml`, `settings_production.py`, OpenAPI 3.0.3 (`/api/schema/`, `/api/docs/`), `docs/USER_GUIDE.md`, `docs/DEPLOYMENT_AND_BACKUP.md` | Verified |
+
+---
+
+<!-- AUTO-GENERATED PYTEST REQUIREMENT COVERAGE START -->
+
+## Automated Pytest Requirement Coverage Report (`@pytest.mark.req`)
+
+Auto-generated from `backend/portal/tests_suite/` — **111 distinct requirement & QA IDs** tagged directly in pytest.
+
+| Requirement / QA ID | Linked Pytest Test(s) |
+|---|---|
+| **ADM-01** | `test_rbac_and_object_perms.py::test_rbac_matrix_all_endpoints_x_all_roles` |
+| **ADM-02** | `test_rbac_and_object_perms.py::test_admin_staff_crud_and_cannot_create_intern` |
+| **ADM-03** | `test_rbac_and_object_perms.py::test_admin_staff_crud_and_cannot_create_intern` |
+| **ADM-04** | `test_rbac_and_object_perms.py::test_object_level_permissions_intern_and_mentor_and_grants` |
+| **ADM-05** | `test_time_email_pdf_security_perf.py::test_certificate_pdf_contents_with_pdfplumber` |
+| **ADM-10** | `test_time_email_pdf_security_perf.py::test_certificate_pdf_contents_with_pdfplumber` |
+| **ADM-T03** | `test_rbac_and_object_perms.py::test_admin_staff_crud_and_cannot_create_intern` |
+| **ADM-T04** | `test_rbac_and_object_perms.py::test_admin_staff_crud_and_cannot_create_intern` |
+| **ADM-T05** | `test_rbac_and_object_perms.py::test_admin_staff_crud_and_cannot_create_intern` |
+| **ADM-T06** | `test_rbac_and_object_perms.py::test_admin_staff_crud_and_cannot_create_intern` |
+| **ADM-T09** | `test_rbac_and_object_perms.py::test_object_level_permissions_intern_and_mentor_and_grants` |
+| **C-01** | `test_rbac_and_object_perms.py::test_auth_login_rate_limit_deactivated_and_weak_password` |
+| **C-02** | `test_rbac_and_object_perms.py::test_auth_login_rate_limit_deactivated_and_weak_password` |
+| **C-03** | `test_rbac_and_object_perms.py::test_auth_login_rate_limit_deactivated_and_weak_password` |
+| **C-04** | `test_rbac_and_object_perms.py::test_auth_login_rate_limit_deactivated_and_weak_password` |
+| **C-05** | `test_rbac_and_object_perms.py::test_auth_login_rate_limit_deactivated_and_weak_password` |
+| **C-07** | `test_rbac_and_object_perms.py::test_rbac_matrix_all_endpoints_x_all_roles` |
+| **C-08** | `test_rbac_and_object_perms.py::test_rbac_matrix_all_endpoints_x_all_roles` |
+| **C-09** | `test_rbac_and_object_perms.py::test_auth_login_rate_limit_deactivated_and_weak_password` |
+| **C-13** | `test_time_email_pdf_security_perf.py::test_domain_event_single_email_and_portal_notification_dedup` |
+| **C-14** | `test_time_email_pdf_security_perf.py::test_freezegun_attendance_overnight_double_punch_and_autoclose` |
+| **C-15** | `test_time_email_pdf_security_perf.py::test_freezegun_attendance_overnight_double_punch_and_autoclose` |
+| **C-16** | `test_time_email_pdf_security_perf.py::test_freezegun_attendance_overnight_double_punch_and_autoclose` |
+| **C-17** | `test_time_email_pdf_security_perf.py::test_freezegun_attendance_overnight_double_punch_and_autoclose` |
+| **C-18** | `test_time_email_pdf_security_perf.py::test_freezegun_attendance_overnight_double_punch_and_autoclose` |
+| **C-20** | `test_time_email_pdf_security_perf.py::test_freezegun_attendance_overnight_double_punch_and_autoclose` |
+| **HR-01** | `test_rbac_and_object_perms.py::test_auth_login_rate_limit_deactivated_and_weak_password` |
+| **HR-14** | `test_allocation_service.py::test_allocation_department_x_source_matrix` |
+| **HR-15** | `test_allocation_service.py::test_allocation_department_x_source_matrix` |
+| **HR-16** | `test_allocation_service.py::test_allocation_department_x_source_matrix` |
+| **HR-17** | `test_allocation_service.py::test_allocation_department_x_source_matrix`, `test_allocation_service.py::test_month_end_and_leap_year_period_boundaries` |
+| **HR-18** | `test_allocation_service.py::test_allocation_department_x_source_matrix` |
+| **HR-19** | `test_allocation_service.py::test_edit_department_source_before_vs_after_start` |
+| **HR-24** | `test_status_machines_and_workflows.py::test_beat_four_per_period_certificates_and_duplicate_prevention` |
+| **HR-25** | `test_status_machines_and_workflows.py::test_beat_four_per_period_certificates_and_duplicate_prevention` |
+| **HR-26** | `test_status_machines_and_workflows.py::test_beat_four_per_period_certificates_and_duplicate_prevention`, `test_time_email_pdf_security_perf.py::test_certificate_pdf_contents_with_pdfplumber` |
+| **HR-27** | `test_status_machines_and_workflows.py::test_beat_four_per_period_certificates_and_duplicate_prevention` |
+| **HR-30** | `test_time_email_pdf_security_perf.py::test_freezegun_attendance_overnight_double_punch_and_autoclose` |
+| **HR-T17** | `test_allocation_service.py::test_allocation_department_x_source_matrix` |
+| **HR-T18** | `test_allocation_service.py::test_allocation_department_x_source_matrix` |
+| **HR-T20** | `test_allocation_service.py::test_allocation_department_x_source_matrix` |
+| **HR-T21** | `test_allocation_service.py::test_allocation_department_x_source_matrix` |
+| **HR-T22** | `test_allocation_service.py::test_allocation_department_x_source_matrix` |
+| **HR-T23** | `test_allocation_service.py::test_month_end_and_leap_year_period_boundaries` |
+| **HR-T24** | `test_allocation_service.py::test_edit_department_source_before_vs_after_start` |
+| **HR-T25** | `test_allocation_service.py::test_edit_department_source_before_vs_after_start` |
+| **HR-T35** | `test_time_email_pdf_security_perf.py::test_certificate_pdf_contents_with_pdfplumber` |
+| **HR-T37** | `test_status_machines_and_workflows.py::test_beat_four_per_period_certificates_and_duplicate_prevention` |
+| **HR-T39** | `test_status_machines_and_workflows.py::test_beat_four_per_period_certificates_and_duplicate_prevention` |
+| **INT-01** | `test_rbac_and_object_perms.py::test_auth_login_rate_limit_deactivated_and_weak_password` |
+| **INT-02** | `test_rbac_and_object_perms.py::test_object_level_permissions_intern_and_mentor_and_grants` |
+| **INT-08** | `test_status_machines_and_workflows.py::test_extension_request_validation_approve_and_reject` |
+| **INT-09** | `test_status_machines_and_workflows.py::test_extension_request_validation_approve_and_reject` |
+| **INT-10** | `test_status_machines_and_workflows.py::test_append_only_submissions_score_bounds_and_no_auto_internship_complete` |
+| **INT-11** | `test_status_machines_and_workflows.py::test_append_only_submissions_score_bounds_and_no_auto_internship_complete` |
+| **INT-12** | `test_status_machines_and_workflows.py::test_append_only_submissions_score_bounds_and_no_auto_internship_complete` |
+| **INT-16** | `test_time_email_pdf_security_perf.py::test_certificate_pdf_contents_with_pdfplumber` |
+| **INT-18** | `test_time_email_pdf_security_perf.py::test_domain_event_single_email_and_portal_notification_dedup` |
+| **INT-19** | `test_time_email_pdf_security_perf.py::test_domain_event_single_email_and_portal_notification_dedup` |
+| **INT-20** | `test_time_email_pdf_security_perf.py::test_freezegun_deadline_reminder_uses_extended_date_and_skips_completed` |
+| **INT-21** | `test_time_email_pdf_security_perf.py::test_freezegun_attendance_overnight_double_punch_and_autoclose` |
+| **INT-T02** | `test_rbac_and_object_perms.py::test_object_level_permissions_intern_and_mentor_and_grants` |
+| **INT-T08** | `test_time_email_pdf_security_perf.py::test_private_file_security_and_upload_validation` |
+| **INT-T09** | `test_status_machines_and_workflows.py::test_extension_request_validation_approve_and_reject` |
+| **INT-T10** | `test_status_machines_and_workflows.py::test_extension_request_validation_approve_and_reject` |
+| **INT-T12** | `test_status_machines_and_workflows.py::test_append_only_submissions_score_bounds_and_no_auto_internship_complete` |
+| **INT-T13** | `test_time_email_pdf_security_perf.py::test_private_file_security_and_upload_validation` |
+| **INT-T15** | `test_status_machines_and_workflows.py::test_append_only_submissions_score_bounds_and_no_auto_internship_complete` |
+| **INT-T16** | `test_status_machines_and_workflows.py::test_append_only_submissions_score_bounds_and_no_auto_internship_complete` |
+| **INT-T17** | `test_status_machines_and_workflows.py::test_append_only_submissions_score_bounds_and_no_auto_internship_complete` |
+| **INT-T24** | `test_time_email_pdf_security_perf.py::test_certificate_pdf_contents_with_pdfplumber` |
+| **INT-T27** | `test_time_email_pdf_security_perf.py::test_freezegun_deadline_reminder_uses_extended_date_and_skips_completed` |
+| **INT-T28** | `test_time_email_pdf_security_perf.py::test_freezegun_deadline_reminder_uses_extended_date_and_skips_completed` |
+| **INT-T29** | `test_time_email_pdf_security_perf.py::test_freezegun_deadline_reminder_uses_extended_date_and_skips_completed` |
+| **INV-08** | `test_time_email_pdf_security_perf.py::test_domain_event_single_email_and_portal_notification_dedup` |
+| **INV-09** | `test_rbac_and_object_perms.py::test_rbac_matrix_all_endpoints_x_all_roles` |
+| **INV-10** | `test_time_email_pdf_security_perf.py::test_private_file_security_and_upload_validation` |
+| **MEN-07** | `test_time_email_pdf_security_perf.py::test_private_file_security_and_upload_validation` |
+| **MEN-09** | `test_rbac_and_object_perms.py::test_object_level_permissions_intern_and_mentor_and_grants` |
+| **MEN-10** | `test_rbac_and_object_perms.py::test_object_level_permissions_intern_and_mentor_and_grants` |
+| **MEN-17** | `test_status_machines_and_workflows.py::test_assignment_status_machine_valid_and_invalid_transitions` |
+| **MEN-18** | `test_status_machines_and_workflows.py::test_extension_request_validation_approve_and_reject` |
+| **MEN-19** | `test_status_machines_and_workflows.py::test_extension_request_validation_approve_and_reject` |
+| **MEN-20** | `test_status_machines_and_workflows.py::test_extension_request_validation_approve_and_reject` |
+| **MEN-23** | `test_status_machines_and_workflows.py::test_append_only_submissions_score_bounds_and_no_auto_internship_complete` |
+| **MEN-24** | `test_status_machines_and_workflows.py::test_append_only_submissions_score_bounds_and_no_auto_internship_complete` |
+| **MEN-29** | `test_status_machines_and_workflows.py::test_append_only_submissions_score_bounds_and_no_auto_internship_complete` |
+| **MEN-30** | `test_status_machines_and_workflows.py::test_beat_four_per_period_certificates_and_duplicate_prevention` |
+| **MEN-32** | `test_status_machines_and_workflows.py::test_beat_four_per_period_certificates_and_duplicate_prevention` |
+| **MEN-33** | `test_status_machines_and_workflows.py::test_beat_four_per_period_certificates_and_duplicate_prevention` |
+| **MEN-34** | `test_time_email_pdf_security_perf.py::test_freezegun_attendance_overnight_double_punch_and_autoclose` |
+| **MEN-T08** | `test_time_email_pdf_security_perf.py::test_private_file_security_and_upload_validation` |
+| **MEN-T09** | `test_time_email_pdf_security_perf.py::test_private_file_security_and_upload_validation` |
+| **MEN-T13** | `test_rbac_and_object_perms.py::test_object_level_permissions_intern_and_mentor_and_grants` |
+| **MEN-T16** | `test_rbac_and_object_perms.py::test_object_level_permissions_intern_and_mentor_and_grants` |
+| **MEN-T29** | `test_status_machines_and_workflows.py::test_assignment_status_machine_valid_and_invalid_transitions` |
+| **MEN-T30** | `test_time_email_pdf_security_perf.py::test_freezegun_deadline_reminder_uses_extended_date_and_skips_completed` |
+| **MEN-T32** | `test_status_machines_and_workflows.py::test_extension_request_validation_approve_and_reject` |
+| **MEN-T33** | `test_status_machines_and_workflows.py::test_extension_request_validation_approve_and_reject` |
+| **MEN-T44** | `test_status_machines_and_workflows.py::test_append_only_submissions_score_bounds_and_no_auto_internship_complete` |
+| **MEN-T45** | `test_status_machines_and_workflows.py::test_append_only_submissions_score_bounds_and_no_auto_internship_complete` |
+| **MEN-T46** | `test_status_machines_and_workflows.py::test_append_only_submissions_score_bounds_and_no_auto_internship_complete` |
+| **MEN-T48** | `test_status_machines_and_workflows.py::test_append_only_submissions_score_bounds_and_no_auto_internship_complete` |
+| **MEN-T54** | `test_status_machines_and_workflows.py::test_beat_four_per_period_certificates_and_duplicate_prevention` |
+| **MEN-T55** | `test_status_machines_and_workflows.py::test_beat_four_per_period_certificates_and_duplicate_prevention` |
+| **MEN-T56** | `test_status_machines_and_workflows.py::test_beat_four_per_period_certificates_and_duplicate_prevention` |
+| **NF-05** | `test_time_email_pdf_security_perf.py::test_query_count_bounds_on_dashboards_and_lists` |
+| **SEC-01** | `test_rbac_and_object_perms.py::test_rbac_matrix_all_endpoints_x_all_roles` |
+| **SEC-02** | `test_time_email_pdf_security_perf.py::test_private_file_security_and_upload_validation` |
+| **SEC-03** | `test_time_email_pdf_security_perf.py::test_private_file_security_and_upload_validation` |
+| **SEC-05** | `test_time_email_pdf_security_perf.py::test_query_count_bounds_on_dashboards_and_lists` |
+
+<!-- AUTO-GENERATED PYTEST REQUIREMENT COVERAGE END -->
